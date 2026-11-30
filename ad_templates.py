@@ -909,8 +909,8 @@ def build_template_prompt(
     if t["talent"]:
         lines.append("TALENT CASTING")
         lines.append(
-            (talent.strip()[:700] if talent else f"One model reflecting {target_audience_persona or 'the target audience'}.")
-            + " Genuine, relaxed posture, authentic eye contact, natural skin texture with real pores and fine micro-details. Not a celebrity, actor, or glamorous influencer."
+            (talent.strip()[:700] if talent else f"One photogenic model reflecting {target_audience_persona or 'the target audience'}.")
+            + " Photogenic, well-groomed, confident posture, authentic eye contact, clear, smooth, healthy radiant skin with zero blemishes or acne. Not a celebrity."
         )
         lines.append("")
 
@@ -938,16 +938,15 @@ def build_template_prompt(
     )
     lines.append("")
 
-    lines.append("TYPOGRAPHY: STRICT META 3-ELEMENT BUDGET (nothing else)")
-    lines.append(f'1. Brand wordmark: "{brand}" rendered clean, refined, optically tracked in the brand palette.')
-    lines.append(f'2. Headline: "{image_headline}" rendered in bold modern sans or high-contrast editorial serif, large optical contrast, at most two lines, each word rendered once.')
-    lines.append(f'3. CTA pill: "{cta_text}" rendered as a tactile rounded pill capsule button in the saturated brand accent with centered legible label.')
-    lines.append("Spell every string exactly as quoted. STRICT RULE: No other words, numbers, badges, star ratings, or captions in the pixels (authentic product packaging excepted).")
+    lines.append("TYPOGRAPHY: STRICT META 2-ELEMENT BUDGET (nothing else)")
+    lines.append(f'1. Brand wordmark/logo: "{brand}" placed SMALL, crisp, and high-contrast in the TOP-RIGHT CORNER (6-8% margin from top and right edges). Never invent extra icons.')
+    lines.append(f'2. Headline: "{image_headline}" rendered in bold modern sans or high-contrast editorial serif, high optical contrast against its background (light text on dark surface or dark text on light negative space), at most two lines, each word rendered once. Full-bleed continuous scene—NO solid-color split bars or side panels.')
+    lines.append("Spell every string exactly as quoted. STRICT RULE: Do NOT render any CTA button, pill, or call-to-action text inside the image. No other words, numbers, badges, star ratings, or captions in the pixels (authentic product packaging excepted).")
     lines.append("")
 
     if photo:
         lines.append("COMMERCIAL REALISM & TACTILE DEPTH")
-        lines.append("True optical color science, fine cinematic grain, soft highlight roll-off, natural depth of field. Authentic unretouched skin texture. Tack-sharp product boundaries firmly grounded in space.")
+        lines.append("True optical color science, soft highlight roll-off, natural depth of field, clear, smooth, healthy photogenic skin (no blemishes, pimples, or acne). Tack-sharp product boundaries firmly grounded in space.")
         lines.append("")
 
     if custom_directive and custom_directive.strip():
@@ -1027,7 +1026,7 @@ def build_reference_prompt(
             f"IMAGE {layout_img} = LAYOUT-REF: a live competitor ad, used ONLY for its compositional architecture: framing, "
             "camera distance, focal hierarchy, where text sits, and visual balance. "
             "Do NOT copy its competitor brand, logo, celebrity face, garments, packaging, or colors. "
-            "Depict an everyday, relatable real person with natural unretouched skin, NOT a celebrity, model, or influencer."
+            "Depict a photogenic, well-groomed person with clear, smooth, healthy skin (no blemishes, pimples, or acne), NOT a celebrity."
         )
     if logo_img:
         lines.append(
@@ -1061,7 +1060,7 @@ def build_reference_prompt(
     lines.append((scene_hint or "").strip()[:400] or f"{(setting or r.get('setting') or 'a modern, premium environment that suits the audience').strip()}.")
     lines.append("Emphasize authentic physical materiality: real textures, soft contact shadows, natural light reflections.")
     if talent and (r.get("people") or "none") != "none":
-        lines.append(f"Talent: {talent.strip()[:600]} Natural expression, unforced posture, authentic unretouched skin texture.")
+        lines.append(f"Talent: {talent.strip()[:600]} Photogenic, well-groomed, natural confident expression, clear healthy blemish-free skin.")
     lines.append("")
 
     lines.append("BRAND SYSTEM & 60-30-10 CHROMATIC HARMONY")
@@ -1078,16 +1077,15 @@ def build_reference_prompt(
         lines.append(f"Palette: {color_palette}. 60% dominant canvas tone, 30% secondary structure, 10% saturated accent on CTA pill.")
     lines.append("")
 
-    lines.append("TYPOGRAPHY: STRICT META 3-ELEMENT BUDGET (nothing else)")
-    lines.append(f'1. Brand logo from IMAGE {logo_img}.' if logo_img else f'1. Brand wordmark: "{brand}" (refined, optically tracked).')
+    lines.append("TYPOGRAPHY: STRICT META 2-ELEMENT BUDGET (nothing else)")
+    lines.append(f'1. Brand logo from IMAGE {logo_img} placed SMALL, crisp, and high-contrast in the TOP-RIGHT CORNER (6-8% margin).' if logo_img else f'1. Brand wordmark: "{brand}" placed SMALL, crisp, and high-contrast in the TOP-RIGHT CORNER (6-8% margin). Never invent extra icons.')
     headline_type = kit.get("headline_type") or "bold modern sans-serif or editorial serif"
-    lines.append(f'2. Headline: "{image_headline}" in {headline_type}, high optical contrast, max two lines, each word rendered once.')
-    lines.append(f'3. CTA pill: "{cta_text}", rounded tactile pill button in {kit.get("accent_hex") or "the saturated brand accent"} with crisp legible label.')
-    lines.append("Spell each string exactly as quoted. STRICT RULE: No other words, badges, star ratings, or numbers in the image.")
+    lines.append(f'2. Headline: "{image_headline}" in {headline_type}, high optical contrast against its background (light text on dark surface or dark text on light negative space), max two lines, each word rendered once. Full-bleed continuous scene—NO solid-color split bars or side panels.')
+    lines.append("Spell each string exactly as quoted. STRICT RULE: Do NOT render any CTA button, pill, or call-to-action text inside the image. No other words, badges, star ratings, or numbers in the image.")
     lines.append("")
 
     lines.append("COMMERCIAL REALISM & FINISH")
-    lines.append("Authentic high-end commercial photograph, full-frame camera lens, natural color science, fine cinematic grain, true depth of field, natural skin texture, physically grounded contact shadows.")
+    lines.append("Authentic high-end commercial photograph, full-frame camera lens, natural color science, true depth of field, clear smooth photogenic skin (zero blemishes or acne), physically grounded contact shadows.")
     lines.append("")
 
     if custom_directive and custom_directive.strip():

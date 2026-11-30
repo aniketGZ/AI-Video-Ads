@@ -3,11 +3,12 @@ API routes for saving user generations, organizing projects/folders, and user pr
 """
 
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from access import current_user, current_plan
 from pricing import PLANS
+import credits
 import database
 
 router = APIRouter(tags=["Saved Creatives & Projects"])
@@ -48,6 +49,8 @@ class ProjectPayload(BaseModel):
 
 class UpdateProfilePayload(BaseModel):
     name: Optional[str] = None
+    company: Optional[str] = None
+    brand_url: Optional[str] = None
 
 
 # ===========================================================================
@@ -154,42 +157,29 @@ async def get_user_profile_data(
     user: Optional[Dict[str, Any]] = Depends(current_user),
     plan: str = Depends(current_plan),
 ):
-    """Get complete user profile, membership tier, usage stats, and credits."""
+    """Get complete user profile, membership tier, real credit ledger balance, and recent transactions."""
+    profile = await credits.ensure_user_profile(user, plan)
     stats = await database.get_user_stats(user)
-    plan_info = PLANS.get(plan, PLANS["free"])
-    
-    # Calculate credits based on plan
-    plan_credits = {
-        "free": 500,
-        "starter": 3000,
-        "pro": 10000,
-        "studio": 20000,
-        "enterprise": 100000,
-    }.get(plan, 100000 if plan == "enterprise" else 500)
+    recent_tx = await credits.list_credit_transactions(user, plan, limit=20)
+    plan_info = PLANS.get(profile["plan"], PLANS["free"])
 
     is_admin_or_top = bool(
-        plan == "enterprise"
+        profile["plan"] == "enterprise"
         or (user and ((user.get("email") or "").strip().lower() == "aniket@growthz.ai" or user.get("is_admin")))
     )
 
-    if is_admin_or_top:
-        plan_credits = 100000
-        used_credits = (stats["total_images"] * 10) + (stats["total_videos"] * 50)
-        remaining_credits = max(100000 - used_credits, 99000)
-    else:
-        # Estimate used credits based on generations (images = 10, videos = 50)
-        used_credits = min(plan_credits, (stats["total_images"] * 10) + (stats["total_videos"] * 50))
-        remaining_credits = max(0, plan_credits - used_credits)
-
     user_data = {
-        "id": user.get("id") if user else None,
-        "email": user.get("email") if user else "Guest Creator",
-        "name": (user.get("user_metadata") or {}).get("name") if user else "Guest Creator",
-        "plan": plan,
-        "plan_label": "Enterprise (Max Access)" if is_admin_or_top else plan_info.get("label", plan.title()),
+        "id": profile["id"],
+        "email": profile["email"],
+        "name": profile["display_name"],
+        "company": profile.get("company", ""),
+        "brand_url": profile.get("brand_url", ""),
+        "avatar_url": profile.get("avatar_url", ""),
+        "plan": profile["plan"],
+        "plan_label": "Enterprise (Max Access)" if is_admin_or_top else plan_info.get("label", profile["plan"].title()),
         "is_authenticated": bool(user),
         "is_admin": is_admin_or_top,
-        "created_at": user.get("created_at") if user else None,
+        "created_at": profile.get("created_at"),
     }
 
     return {
@@ -197,8 +187,106 @@ async def get_user_profile_data(
         "user": user_data,
         "stats": stats,
         "credits": {
-            "total": plan_credits,
-            "used": used_credits,
-            "remaining": remaining_credits,
+            "total": int(profile["credits_total"]),
+            "used": int(profile["credits_used"]),
+            "remaining": int(profile["credits_remaining"]),
+        },
+        "transactions": recent_tx,
+    }
+
+
+@router.patch("/api/user/profile")
+@router.post("/api/user/profile")
+async def update_user_profile_data(
+    payload: UpdateProfilePayload,
+    user: Optional[Dict[str, Any]] = Depends(current_user),
+    plan: str = Depends(current_plan),
+):
+    """Update display name, company, and brand URL in the database (and Supabase Auth metadata if configured)."""
+    updated = await credits.update_user_profile_fields(
+        user,
+        plan,
+        display_name=payload.name,
+        company=payload.company,
+        brand_url=payload.brand_url,
+    )
+    return {
+        "status": "ok",
+        "user": {
+            "id": updated["id"],
+            "email": updated["email"],
+            "name": updated["display_name"],
+            "company": updated.get("company", ""),
+            "brand_url": updated.get("brand_url", ""),
+            "plan": updated["plan"],
         },
     }
+
+
+@router.get("/api/export/creatives.csv")
+async def export_creatives_csv(
+    user: Optional[Dict[str, Any]] = Depends(current_user),
+    plan: str = Depends(current_plan),
+):
+    """Download the user's generated creatives as a CSV spreadsheet."""
+    items = await database.list_saved_creatives(user, limit=5000)
+    flat_rows = []
+    for it in items:
+        mp = it.get("model_params") or {}
+        flat_rows.append({
+            "id": it.get("id", ""),
+            "type": it.get("type", ""),
+            "title": it.get("title", ""),
+            "aspect_ratio": it.get("aspect_ratio", ""),
+            "model": mp.get("model", ""),
+            "resolution": mp.get("resolution", ""),
+            "prompt": it.get("prompt", ""),
+            "media_url": it.get("media_url", ""),
+            "folder_id": it.get("folder_id", ""),
+            "is_favorite": it.get("is_favorite", False),
+            "created_at": it.get("created_at", ""),
+        })
+    cols = ["id", "type", "title", "aspect_ratio", "model", "resolution", "prompt", "media_url", "folder_id", "is_favorite", "created_at"]
+    csv_body = credits.rows_to_csv(flat_rows, cols)
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ad_studio_generations.csv"'},
+    )
+
+
+@router.get("/api/export/credits.csv")
+async def export_credits_csv(
+    user: Optional[Dict[str, Any]] = Depends(current_user),
+    plan: str = Depends(current_plan),
+):
+    """Download the credit transaction ledger as CSV."""
+    is_admin = bool(user and (user.get("is_admin") or (user.get("email") or "").strip().lower() == "aniket@growthz.ai"))
+    txs = await credits.list_credit_transactions(user, plan, limit=5000, all_users=is_admin)
+    cols = ["id", "user_email", "action", "amount", "balance_after", "status", "model", "reference_id", "notes", "created_at"]
+    csv_body = credits.rows_to_csv(txs, cols)
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ad_studio_credits_ledger.csv"'},
+    )
+
+
+@router.get("/api/export/users.csv")
+async def export_users_csv(
+    user: Optional[Dict[str, Any]] = Depends(current_user),
+    plan: str = Depends(current_plan),
+):
+    """Download user profiles & credit balances as CSV (all users for admin, own row otherwise)."""
+    rows = await credits.list_user_profiles(user, plan)
+    cols = [
+        "id", "email", "display_name", "company", "brand_url", "plan",
+        "credits_total", "credits_used", "credits_remaining",
+        "total_images", "total_videos", "created_at", "last_seen_at",
+    ]
+    csv_body = credits.rows_to_csv(rows, cols)
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ad_studio_users.csv"'},
+    )

@@ -112,6 +112,9 @@
       if (dropdownPlan) dropdownPlan.textContent = isTopUser ? "ENTERPRISE (MAX ACCESS)" : `${plan.toUpperCase()} Plan`;
       pill.title = `Signed in as ${email} (${isTopUser ? "Enterprise Max" : plan.toUpperCase()})`;
       pill.dataset.authenticated = "true";
+      const upPill = document.getElementById("upgrade_pill");
+      if (upPill && (isTopUser || plan === "enterprise" || plan === "studio")) upPill.hidden = true;
+      if (typeof window.refreshUserProfile === "function") window.refreshUserProfile();
     } else {
       if (userLabel) userLabel.textContent = "Sign in";
       if (userTag) userTag.hidden = true;

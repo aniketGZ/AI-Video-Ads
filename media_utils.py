@@ -249,7 +249,15 @@ def generate_gemini_image(
     Blocking call to a Nano Banana model (`model` is an IMAGE_MODELS key; default Nano Banana Pro).
     Passes the aspect ratio and resolution (image_size: 1K, 2K, 4K) through ImageConfig so the model
     composes for the requested format and target resolution.
+
+    When a Higgsfield key is configured (HF_KEY), the request goes to Higgsfield instead; see
+    higgsfield_provider.py. `client` is then unused.
     """
+    import higgsfield_provider
+
+    if higgsfield_provider.enabled():
+        return higgsfield_provider.generate_image(contents, aspect_ratio, image_model(model)["key"], resolution)
+
     from google.genai import types
 
     image_config_kwargs = {}

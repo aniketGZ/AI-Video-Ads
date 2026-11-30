@@ -92,24 +92,22 @@ def _checkout_page(label: str, summary: str, heading: str) -> HTMLResponse:
         content=f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{label} · Ad Studio</title>
 <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300&family=Stack+Sans+Text:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/system.css?v=2.1.0">
-<link rel="stylesheet" href="/static/css/site.css?v=3.0.0">
+<link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/system.css?v=cs1796037073">
+<link rel="stylesheet" href="/static/css/site.css?v=cs1796037073">
 <style>
 .checkout {{ min-height: calc(100svh - var(--bar) - 8px); grid-template-rows: 1fr; }}
 .checkout .title-main {{ grid-column: 1 / 8; }}
 .checkout .title-main h1 {{ font-size: clamp(3rem, 1.5rem + 5vw, 6.5rem); }}
-.checkout .side {{ grid-column: 8 / 13; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 32px; }}
+.checkout .side {{ grid-column: 9 / 13; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 32px; }}
 .checkout .side p {{ margin: 0; }}
-.checkout .plan {{ font-family: var(--font-display); font-weight: 300; font-size: var(--step-head); line-height: 1; letter-spacing: -0.022em; }}
+.checkout .plan {{ font-family: var(--font-display); font-weight: var(--display-weight); font-stretch: var(--display-stretch); font-size: var(--step-head); line-height: 1; margin-bottom: 8px; }}
 .checkout .actions {{ display: flex; flex-wrap: wrap; gap: 8px; }}
 @media (max-width: 760px) {{ .checkout .title-main, .checkout .side {{ grid-column: 1 / -1; }} }}
 </style></head>
 <body class="site">
 <header class="bar">
-  <a href="/" class="logo" aria-label="Ad Studio home"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="12.5" width="8" height="10" rx="2"/></svg><span>Ad Studio</span></a>
+  <a href="/" class="logo" aria-label="Ad Studio home"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="10.5" width="8" height="12" rx="2"/></svg><span>Ad Studio</span></a>
   <nav class="bar-links" aria-label="Main"><a href="/pricing">Pricing</a></nav>
   <div class="bar-actions"><a href="/app" class="btn btn-primary">Open the studio</a></div>
 </header>
@@ -118,7 +116,7 @@ def _checkout_page(label: str, summary: str, heading: str) -> HTMLResponse:
     <h1 class="t-display">{heading}</h1>
     <p>Paid plans are opening a few accounts at a time while billing is finished. Your free credits work in every studio today.</p>
   </div>
-  <div class="tile tile-red side">
+  <div class="tile tile-accent side">
     <div><p class="plan">{label}</p><p>{summary}</p></div>
     <div class="actions">
       <a href="/app" class="btn btn-primary">Open the studio</a>

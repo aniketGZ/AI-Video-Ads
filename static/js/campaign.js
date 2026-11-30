@@ -26,7 +26,8 @@
     analysing: false,   // brand analysis / prompt writing in flight: only one at a time
     productPaths: [],
     intelligence: null,
-    selectedPresetId: "diverse",
+    brainstorm: null,
+    selectedPresetId: null,
     allPresets: [],
     presetIndustryFilter: "all",
     presetSearchQuery: "",
@@ -554,6 +555,9 @@
       flow.intelligence = data.intelligence;
       flow.productPaths = data.product_image_paths || [];
       flow.competitor = data.competitor;
+      if (data.brainstorm && (data.brainstorm.usp_groups || []).length) {
+        flow.brainstorm = data.brainstorm;
+      }
     } catch (err) {
       if (token !== flow.token) return;
       flow.analysing = false;
@@ -561,8 +565,14 @@
       return;
     }
 
-    $("research_analysing").hidden = true;
     renderIntelligence();
+    if (flow.brainstorm && (flow.brainstorm.usp_groups || []).length) {
+      renderPersonaMindMap(flow.brainstorm);
+    } else {
+      $("research_analysing").innerHTML = `<span class="spinner"></span> Brainstorming target personas, hobbies &amp; Meta Advantage+ creative signals…`;
+      await runBrainstorm(token);
+    }
+    $("research_analysing").hidden = true;
     setStep("step_research", "done");
     badge("research_badge", "Done", "done");
     $("btn_toggle_research").hidden = false;
@@ -636,41 +646,11 @@
           ${swatch("Primary", kit.primary_hex)}${swatch("CTA", kit.accent_hex)}${swatch("Background", kit.background_hex)}${swatch("Text", kit.text_hex)}
         </div>
         <div class="brand-type">${esc([kit.headline_type, kit.visual_mood, market && market.country ? `Selling in ${market.country}${market.language ? ` (${market.language})` : ""}` : ""].filter(Boolean).join(" · "))}${
-          refCount ? ` · Layouts and concepts from ${refCount} analysed competitor image ads${vRefCount ? ` and ${vRefCount} video ads` : ""}` : " · No competitor ads analysed, so built-in layouts are used"}</div>
+          refCount ? ` · Creative angles &amp; hooks from ${refCount} analysed competitor image ads${vRefCount ? ` and ${vRefCount} video ads` : ""}` : " · Brand-first creative strategy (no competitor layout copying)"}</div>
       </div>`;
-    const activePreset = getActivePreset();
-    if (activePreset && !flow.selectedPresetId) {
-      flow.selectedPresetId = activePreset.id;
-    }
-    if (flow.intelligence && !flow.intelligence.detected_preset && activePreset) {
-      flow.intelligence.detected_preset = activePreset;
-    }
-    const presetToolbarName = $("active_preset_name");
-    if (presetToolbarName && activePreset) presetToolbarName.textContent = activePreset.name;
 
-    const presetBanner = activePreset ? `
-      <div class="preset-intel-card" id="preset_intel_card">
-        <div class="preset-intel-info">
-          <div class="preset-intel-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Creative Reference Preset  Pinterest Atlas</div>
-          <div class="preset-intel-name" id="preset_intel_active_name">${esc(activePreset.name)}</div>
-          <div class="preset-intel-movement" id="preset_intel_active_movement">${esc(activePreset.movement)}</div>
-          <div class="muted small">${esc(activePreset.summary || "")}</div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 14px;">
-          <div class="preset-intel-refs">
-            ${(activePreset.reference_pins || []).slice(0, 3).map((pin) => `
-              <a href="${esc(pin.pin_url || pin.image_url)}" target="_blank" rel="noopener" title="${esc(pin.title || 'Pinterest Reference')}">
-                <img class="preset-intel-ref-thumb" src="${esc(pin.image_url)}" alt="" loading="lazy">
-              </a>
-            `).join("")}
-          </div>
-          <button type="button" class="btn btn-sm btn-ghost" id="btn_change_preset">
-            <i class="fa-solid fa-palette"></i> Change preset
-          </button>
-        </div>
-      </div>` : "";
-
-    $("research_results").innerHTML = brandStrip + presetBanner + `
+    $("research_results").innerHTML = brandStrip + `
+      <div id="persona_mindmap_host"></div>
       <div class="bullseye">
         <div class="bullseye-icon"><i class="fa-solid fa-bullseye"></i></div>
         <div>
@@ -707,7 +687,194 @@
         ${customersCard}
       </div>`;
     $("research_results").hidden = false;
-    $("btn_change_preset")?.addEventListener("click", openPresetModal);
+  }
+
+  // ------------------------------------------------------------ step 2.5: Persona Brainstormer & Animated Mind-Map
+  async function runBrainstorm(token) {
+    if (!flow.intelligence) return;
+    try {
+      const res = await fetch("/api/flow/brainstorm", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ intelligence: flow.intelligence }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (token && token !== flow.token) return;
+      flow.brainstorm = data;
+      renderPersonaMindMap(data);
+    } catch (err) {
+      console.warn("Persona brainstorm failed:", err);
+    }
+  }
+
+  function renderPersonaMindMap(data) {
+    const host = $("persona_mindmap_host");
+    if (!host || !data || !(data.usp_groups || []).length) return;
+    const groups = data.usp_groups || [];
+    const summary = data.summary || {};
+
+    let selectedUspIdx = 0;
+    let selectedPersonaIdx = 0;
+
+    function draw() {
+      const activeGroup = groups[selectedUspIdx] || groups[0];
+      const personas = activeGroup.personas || [];
+      const activePersona = personas[selectedPersonaIdx] || personas[0];
+
+      const uspNodesHtml = groups.map((g, gi) => `
+        <button type="button" class="mm-node mm-node-usp ${gi === selectedUspIdx ? "is-active" : ""}" data-mm-usp="${gi}" style="--delay:${gi * 80}ms">
+          <span class="mm-node-tag">${esc(g.usp_id || `USP ${gi + 1}`)}</span>
+          <strong>${esc(g.usp_title)}</strong>
+          <small>${(g.personas || []).length} personas</small>
+        </button>
+      `).join("");
+
+      const personaNodesHtml = personas.map((p, pi) => `
+        <button type="button" class="mm-node mm-node-persona ${pi === selectedPersonaIdx ? "is-active" : ""}" data-mm-persona="${pi}" style="--delay:${(pi + 1) * 90}ms">
+          <span class="mm-node-tag">${esc(p.age_range || "")} · ${esc(p.occupation || "")}</span>
+          <strong>${esc(p.persona_name)}</strong>
+          <div class="mm-hobby-pills">
+            ${(p.hobbies || []).slice(0, 3).map((h) => `<span class="mm-hobby-pill">${esc(h)}</span>`).join("")}
+          </div>
+        </button>
+      `).join("");
+
+      const sig = (activePersona && activePersona.meta_signal) || {};
+      const angles = (activePersona && activePersona.creative_angles) || [];
+
+      const detailHtml = activePersona ? `
+        <div class="mm-detail-panel">
+          <div class="mm-detail-col">
+            <div class="mm-eyebrow"><i class="fa-solid fa-heart-pulse"></i> Lifestyle &amp; Hobbies</div>
+            <h4>${esc(activePersona.persona_name)}</h4>
+            <p class="muted small">${esc(activePersona.lifestyle || "")}</p>
+            <div class="mm-hobby-pills" style="margin:8px 0;">
+              ${(activePersona.hobbies || []).map((h) => `<span class="mm-hobby-pill is-bright">${esc(h)}</span>`).join("")}
+            </div>
+            <div class="mm-kv"><span>Pain:</span> ${esc(activePersona.pain_point || "")}</div>
+            <div class="mm-kv"><span>Trigger:</span> ${esc(activePersona.buying_trigger || "")}</div>
+          </div>
+          <div class="mm-detail-col">
+            <div class="mm-eyebrow"><i class="fa-brands fa-meta"></i> Meta Advantage+ Signal</div>
+            <div class="mm-signal-badge">${esc(sig.signal_category || "Hobby Signal")} · ${esc(sig.diversification_lever || "Motivational Angle")}</div>
+            <p class="muted small" style="margin-top:6px;">${esc(sig.algorithm_rationale || "")}</p>
+            <div class="mm-hobby-pills" style="margin-top:6px;">
+              ${(sig.recommended_formats || []).map((f) => `<span class="mm-format-pill">${esc(f)}</span>`).join("")}
+            </div>
+          </div>
+          <div class="mm-detail-col mm-angles-col">
+            <div class="mm-eyebrow"><i class="fa-solid fa-bolt"></i> Hobby-Driven Creative Angles</div>
+            <div class="mm-angles-list">
+              ${angles.map((a) => `
+                <div class="mm-angle-card">
+                  <div class="mm-angle-top">
+                    <span class="mm-angle-hobby">${esc(a.hobby_hook)}</span>
+                    <span class="mm-angle-cta">${esc(a.cta)}</span>
+                  </div>
+                  <div class="mm-angle-headline">"${esc(a.headline)}"</div>
+                  <p class="muted small">${esc(a.creative_direction)}</p>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      ` : "";
+
+      host.innerHTML = `
+        <section class="mindmap-wrap" aria-label="Persona &amp; Meta Advantage+ Signal Mind-Map">
+          <header class="mindmap-head">
+            <div>
+              <div class="mm-eyebrow"><i class="fa-solid fa-diagram-project"></i> Brainstorming Agent · Meta Advantage+ Mind-Map</div>
+              <h3>${esc(data.brand_name || "Brand")} Creative Signal Graph</h3>
+              <p class="muted small">${esc(summary.advantage_plus_strategy || "Each USP branches into distinct personas, hobbies, and non-overlapping creative signals for Meta Advantage+.")}</p>
+            </div>
+            <div class="mm-stats">
+              <span><b>${summary.total_usps || groups.length}</b> USPs</span>
+              <span><b>${summary.total_personas || 0}</b> Personas</span>
+              <span><b>${summary.total_hobbies || 0}</b> Hobbies</span>
+              <span><b>${summary.total_angles || 0}</b> Angles</span>
+              <button type="button" class="btn btn-xs btn-outline" id="btn_rebrainstorm"><i class="fa-solid fa-rotate"></i> Re-brainstorm</button>
+            </div>
+          </header>
+
+          <div class="mindmap-canvas">
+            <svg class="mindmap-svg" id="mindmap_svg" aria-hidden="true"></svg>
+            <div class="mm-col mm-col-brand">
+              <div class="mm-node mm-node-root is-active">
+                <span class="mm-node-tag">Brand Core</span>
+                <strong>${esc(data.brand_name || "Brand")}</strong>
+                <small>Advantage+ Signals</small>
+              </div>
+            </div>
+            <div class="mm-col mm-col-usps">${uspNodesHtml}</div>
+            <div class="mm-col mm-col-personas">${personaNodesHtml}</div>
+          </div>
+
+          ${detailHtml}
+        </section>
+      `;
+
+      requestAnimationFrame(drawMindMapLines);
+
+      host.querySelectorAll("[data-mm-usp]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedUspIdx = Number(btn.dataset.mmUsp);
+          selectedPersonaIdx = 0;
+          draw();
+        });
+      });
+      host.querySelectorAll("[data-mm-persona]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedPersonaIdx = Number(btn.dataset.mmPersona);
+          draw();
+        });
+      });
+      $("btn_rebrainstorm")?.addEventListener("click", async () => {
+        const btn = $("btn_rebrainstorm");
+        if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Brainstorming…`; }
+        await runBrainstorm(flow.token);
+      });
+    }
+
+    function drawMindMapLines() {
+      const svg = $("mindmap_svg");
+      const canvas = host.querySelector(".mindmap-canvas");
+      if (!svg || !canvas) return;
+      const cRect = canvas.getBoundingClientRect();
+      if (!cRect.width || !cRect.height) return;
+      svg.setAttribute("viewBox", `0 0 ${cRect.width} ${cRect.height}`);
+
+      const rootEl = canvas.querySelector(".mm-node-root");
+      const uspEls = Array.from(canvas.querySelectorAll(".mm-node-usp"));
+      const persEls = Array.from(canvas.querySelectorAll(".mm-node-persona"));
+      if (!rootEl) return;
+
+      const edgePath = (aEl, bEl, active) => {
+        const a = aEl.getBoundingClientRect();
+        const b = bEl.getBoundingClientRect();
+        const x1 = a.right - cRect.left;
+        const y1 = a.top + a.height / 2 - cRect.top;
+        const x2 = b.left - cRect.left;
+        const y2 = b.top + b.height / 2 - cRect.top;
+        const cx = (x1 + x2) / 2;
+        return `<path class="mm-edge ${active ? "is-active" : ""}" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" />`;
+      };
+
+      let paths = "";
+      uspEls.forEach((u, i) => {
+        paths += edgePath(rootEl, u, i === selectedUspIdx);
+      });
+      const activeUspEl = uspEls[selectedUspIdx];
+      if (activeUspEl) {
+        persEls.forEach((p, i) => {
+          paths += edgePath(activeUspEl, p, i === selectedPersonaIdx);
+        });
+      }
+      svg.innerHTML = paths;
+    }
+
+    draw();
   }
 
   // ------------------------------------------------------------ step 3: prompts
@@ -733,7 +900,8 @@
           image_count: IMAGE_COUNT,
           video_count: VIDEO_COUNT,
           meta_refs: (flow.intelligence || {}).references || null,
-          preset_id: flow.selectedPresetId || ((flow.intelligence && flow.intelligence.detected_preset) ? flow.intelligence.detected_preset.id : null),
+          brainstorm: flow.brainstorm || null,
+          preset_id: null,
         }),
       });
       if (!res.ok) throw new Error(await readErrorDetail(res, "Prompt writing failed"));
@@ -850,7 +1018,12 @@
         </div>
         <div class="ad-body">
           <div class="ad-tag">${esc(ad.angle_name)}${ad.product_name ? ` · ${esc(ad.product_name)}` : ""}</div>
-          ${ad.preset_name ? `<div class="preset-chip" title="${esc(ad.preset_movement || '')}"><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(ad.preset_name)}</div>` : ""}
+          ${(ad.persona || ad.hobby_hook || ad.meta_signal) ? `
+            <div class="ad-signals" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px;">
+              ${ad.persona ? `<span class="preset-chip" title="Target Persona"><i class="fa-solid fa-user-tag"></i> ${esc(ad.persona)}</span>` : ""}
+              ${ad.hobby_hook ? `<span class="preset-chip" title="Hobby / Lifestyle Hook"><i class="fa-solid fa-compass"></i> ${esc(ad.hobby_hook)}</span>` : ""}
+              ${ad.meta_signal ? `<span class="preset-chip" title="Meta Advantage+ Signal"><i class="fa-solid fa-signal"></i> ${esc(ad.meta_signal)}</span>` : ""}
+            </div>` : ""}
           <div class="ad-headline" id="hl_${ad.id}">${esc(bp.image_headline)}</div>
           <div class="ad-sub">${esc(bp.primary_text)}</div>
           <details>
@@ -868,10 +1041,7 @@
           </details>
           <div class="why"><i class="fa-solid fa-lightbulb"></i>${esc(ad.rationale)} · ${esc(ad.template_name)}</div>
           ${checksLine(ad.checks)}
-          ${(ad.preset_references && ad.preset_references.length) ? `
-            <a class="ref-chip" href="${esc(ad.preset_references[0].pin_url || ad.preset_references[0].image_url)}" target="_blank" rel="noopener">
-              <img src="${esc(ad.preset_references[0].image_url)}" alt="">Design reference: ${esc(ad.preset_references[0].title || ad.preset_name || 'Pinterest Pin')}
-            </a>` : (ad.reference ? `<a class="ref-chip" href="${esc(ad.reference.image_url)}" target="_blank" rel="noopener"><img src="${esc(ad.reference.image_url)}" alt="">Concept and layout from this ${esc(ad.reference.competitor)} ad</a>` : "")}
+          ${ad.reference ? `<a class="ref-chip" href="${esc(ad.reference.image_url)}" target="_blank" rel="noopener"><img src="${esc(ad.reference.image_url)}" alt="">Creative direction inspired by ${esc(ad.reference.competitor)}</a>` : ""}
           <div class="ad-actions">
             <button type="button" class="btn btn-sm" id="btn_${ad.id}" data-render="${ad.id}"><i class="fa-solid fa-play"></i> Render</button>
             <button type="button" class="btn btn-sm btn-save-creative" id="save_${ad.id}" hidden data-type="image" data-url="" data-prompt="${esc(ad.prompt || ad.image_prompt || ad.headline || '')}" data-aspect="${esc(flow.aspect || '4:5')}" title="Save creative & prompt to library"><i class="fa-regular fa-bookmark"></i> Save</button>
@@ -942,7 +1112,8 @@
     fd.append("brand_name", intel.brand_name || "");
     fd.append("product_name", ad.product_name || intel.product_name || "");
     fd.append("product_category", intel.product_category || "");
-    fd.append("target_audience_persona", bullseye.snapshot || "");
+    const personaContext = [ad.persona, ad.hobby_hook, ad.meta_signal].filter(Boolean).join(" — ") || bullseye.snapshot || "";
+    fd.append("target_audience_persona", personaContext);
     fd.append("product_visual_description", ad.product_lock || intel.product_visual_description || "");
     fd.append("color_palette", intel.color_palette || "");
     fd.append("business_type", intel.business_type || "");
@@ -1041,15 +1212,21 @@
         </div>
         <div class="ad-body">
           <div class="ad-tag">${esc(ad.angle_name)}${(ad.product_names || []).length ? ` · ${esc(ad.product_names.join(" + "))}` : ""} · ${esc(ad.duration_s)}s · <span class="vcard-res">${esc(resVal)}</span></div>
+          ${(ad.persona || ad.hobby_hook || ad.meta_signal) ? `
+            <div class="ad-signals" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px;">
+              ${ad.persona ? `<span class="preset-chip" title="Target Persona"><i class="fa-solid fa-user-tag"></i> ${esc(ad.persona)}</span>` : ""}
+              ${ad.hobby_hook ? `<span class="preset-chip" title="Hobby / Lifestyle Hook"><i class="fa-solid fa-compass"></i> ${esc(ad.hobby_hook)}</span>` : ""}
+              ${ad.meta_signal ? `<span class="preset-chip" title="Meta Advantage+ Signal"><i class="fa-solid fa-signal"></i> ${esc(ad.meta_signal)}</span>` : ""}
+            </div>` : ""}
           <div class="ad-headline">“${esc(ad.hook_line)}”</div>
           <div class="ad-sub">${esc(ad.voiceover)}</div>
           <details>
-            <summary>Script &amp; Omni Flash prompt</summary>
+            <summary>Script &amp; video prompt</summary>
             <ol class="beats" style="margin-top: 8px;">
               ${(ad.beats || []).map((b) => `<li><span class="t">${esc(b.time)}</span> ${esc(b.visual)}${b.on_screen_text ? ` <em>“${esc(b.on_screen_text)}”</em>` : ""}</li>`).join("")}
             </ol>
             <div class="edit-grid">
-              <label class="label" for="vprompt_${ad.id}">Omni Flash prompt (editable)</label>
+              <label class="label" for="vprompt_${ad.id}">Video prompt (editable)</label>
               <textarea class="textarea" id="vprompt_${ad.id}" rows="10" data-vad="${ad.id}" style="font-family: var(--font-mono); font-size: 0.74rem;">${esc(ad.omni_prompt)}</textarea>
             </div>
           </details>
@@ -1103,7 +1280,7 @@
     empty.hidden = showVideo;
     video.hidden = !showVideo;
     empty.className = `media-empty ${state === "error" ? "error" : state === "rendering" ? "is-rendering" : ""}`;
-    if (state === "rendering") renderLoader(empty, message || "Rendering with Omni Flash…", { ratio: "9:16", fill: true });
+    if (state === "rendering") renderLoader(empty, message || "Rendering video…", { ratio: "9:16", fill: true });
     else empty.innerHTML = state === "error" ? `<i class="fa-solid fa-triangle-exclamation"></i><span>${esc(message)}</span>`
       : `<i class="fa-solid fa-film"></i><span>Not rendered yet</span>`;
     if (wasRendering && showVideo) revealRendered(video);
@@ -1116,7 +1293,7 @@
     if (!ad || !requireKey()) return;
     const token = flow.token;
     const chosenRes = ad.resolution || flow.videoRes || "1080p";
-    setVideoState(id, "rendering", `Sending ${chosenRes} video to Omni Flash…`);
+    setVideoState(id, "rendering", `Sending ${chosenRes} video to the video model…`);
     flow.activeRenders++;
 
     const fd = new FormData();
@@ -1135,7 +1312,7 @@
       const res = await fetch("/api/studio/generate-video", { method: "POST", headers: apiHeaders(), body: fd });
       if (!res.ok) throw new Error(await readErrorDetail(res, "Could not start the video"));
       const { job_id } = await res.json();
-      setVideoState(id, "rendering", "Omni Flash is rendering… usually a few minutes");
+      setVideoState(id, "rendering", "Rendering your video… usually a few minutes");
       const job = await pollJob(job_id, {
         onProgress: (j) => { if (token === flow.token && j.progress_msg) setVideoState(id, "rendering", j.progress_msg); },
       });

@@ -65,72 +65,12 @@ def build_native_in_image_ad_prompt(
     preset_id: Optional[str] = None,
 ) -> str:
     """
-    Builds the image prompt. With a competitor reference in the blueprint, the ad borrows that ad's concept
-    and layout and applies our brand kit and logo; otherwise it uses the creative reference preset or layout template.
-    Only the logo/wordmark, a short headline and the CTA are rendered in the image.
+    Builds the image prompt from the campaign's creative angle, layout template, brand kit, and product lock.
+    Competitor research is used strictly for creative-angle inspiration (never copying competitor layouts or Pinterest presets).
     """
-    # 1. Competitor reference layout takes absolute precedence if present
-    if blueprint.get("reference"):
-        concept_text = blueprint.get("concept") or (f"Layout inspired by {blueprint['reference'].get('competitor')}" if blueprint.get("reference", {}).get("competitor") else "")
-        callouts = [c for c in (blueprint.get("callout_points") or []) if c]
-        return build_reference_prompt(
-            reference=blueprint["reference"],
-            concept=concept_text,
-            brand_name=brand_name,
-            product_name=product_name,
-            product_category=product_category,
-            target_audience_persona=target_audience_persona,
-            aspect_ratio=aspect_ratio,
-            headline=blueprint.get("image_headline") or blueprint.get("headline") or "",
-            cta=blueprint.get("cta") or "Shop Now",
-            scene_hint=" ".join(x for x in [blueprint.get("visual_prompt") or "", f"Benefit shown: {callouts[0]}." if callouts else ""] if x),
-            product_visual_description=product_visual_description,
-            color_palette=color_palette,
-            brand_kit=brand_kit,
-            has_product_ref=has_product_ref,
-            has_layout_ref=has_layout_ref,
-            has_logo=has_logo,
-            logo_tone=logo_tone,
-            setting=setting,
-            talent=talent,
-            custom_directive=custom_directive,
-        )
-
-    # 2. Check if a specific single creative preset is selected (and not "diverse")
-    active_preset_id = preset_id or blueprint.get("preset_id")
-    preset = None
-    if active_preset_id and active_preset_id != "diverse":
-        try:
-            from creative_library_presets import get_preset_by_id
-            preset = get_preset_by_id(active_preset_id)
-        except Exception:
-            preset = None
-
-    if preset and preset.get("id") != "diverse":
-        from creative_library_presets import build_preset_creative_prompt
-        callouts = [c for c in (blueprint.get("callout_points") or []) if c]
-        scene_hint = blueprint.get("visual_prompt") or ""
-        if callouts and not scene_hint:
-            scene_hint = f"Highlight key benefit: {callouts[0]}."
-        return build_preset_creative_prompt(
-            preset["id"],
-            brand_name=brand_name,
-            product_name=product_name,
-            headline=short_headline(blueprint.get("image_headline") or blueprint.get("headline") or ""),
-            cta=blueprint.get("cta") or "Shop Now",
-            aspect_ratio=aspect_ratio,
-            product_visual_description=product_visual_description,
-            color_palette=color_palette,
-            custom_directive=custom_directive,
-            has_product_ref=has_product_ref,
-            has_logo=has_logo,
-            setting=setting,
-            talent=talent,
-            scene_hint=scene_hint,
-            brand_kit=brand_kit,
-        )
-
-    # 3. Dynamic layout template resolution (split_contrast, macro_texture, model_lifestyle, etc.)
+    if blueprint.get("art_director_prompt"):
+        return blueprint["art_director_prompt"]
+    # Dynamic layout template resolution (split_contrast, macro_texture, model_lifestyle, etc.)
     mode = detect_brand_mode(business_type, product_category, has_product_ref)
     template_id = resolve_template_id(blueprint, mode, product_category)
     callouts = [c for c in (blueprint.get("callout_points") or []) if c]
@@ -206,15 +146,8 @@ async def generate_single_meta_creative(
                 product_bytes = f.read()
             mime_type = mime_for_path(local_path, "image/png")
 
-    # Competitor layout reference and brand logo (both optional; only files inside known folders are read)
+    # Competitor layout images are intentionally NOT passed to generation (angles-only).
     layout_bytes = None
-    ref = blueprint.get("reference") or {}
-    if ref:
-        layout_path = resolve_reference_media(ref.get("run_id") or "", ref.get("media_path") or "")
-        if layout_path:
-            layout_bytes = layout_path.read_bytes()
-        else:
-            logger.warning(f"[Meta Creative #{cid}] layout reference not found: {ref.get('media_path')}")
     logo_bytes = None
     logo_local = resolve_generated_path(logo_path) if logo_path else None
     if logo_local:

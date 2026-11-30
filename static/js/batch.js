@@ -19,7 +19,7 @@
     const maxRefs = modelKey === "nano-banana-2.1" ? 14 : 6;
     const labelEl = $("batch_ref_limit_label");
     if (labelEl) {
-      labelEl.textContent = `· optional, up to ${maxRefs} for ${modelKey === "nano-banana-2.1" ? "Nano Banana 2.1" : "Nano Banana Pro"}`;
+      labelEl.textContent = `· optional, up to ${maxRefs} for ${modelKey === "nano-banana-2.1" ? "High-Speed Creative" : "Studio Ultra-Detail"}`;
     }
   }
 
@@ -370,7 +370,7 @@
     const badge = $("batch_model_badge");
     if (badge) {
       const m = modelKey || (typeof getModel === "function" ? getModel() : "") || "nano-banana-pro";
-      badge.textContent = m === "nano-banana-2.1" ? "Nano Banana 2.1" : "Nano Banana Pro";
+      badge.textContent = m === "nano-banana-2.1" ? "High-Speed Creative" : "Studio Ultra-Detail";
       badge.hidden = false;
     }
     $("batch_results_grid").innerHTML = "";
@@ -426,7 +426,7 @@
 
     const badge = $("batch_model_badge");
     if (badge && job.model) {
-      badge.textContent = job.model === "nano-banana-2.1" ? "Nano Banana 2.1" : "Nano Banana Pro";
+      badge.textContent = job.model === "nano-banana-2.1" ? "High-Speed Creative" : "Studio Ultra-Detail";
       badge.hidden = false;
     }
 
@@ -618,7 +618,7 @@
       batches.slice(0, 5).forEach((b) => {
         const item = document.createElement("div");
         item.className = "batch-hist-item";
-        const modelLabel = b.model === "nano-banana-2.1" ? "Nano Banana 2.1" : "Nano Banana Pro";
+        const modelLabel = b.model === "nano-banana-2.1" ? "High-Speed Creative" : "Studio Ultra-Detail";
         item.innerHTML = `
           <div class="batch-hist-main">
             <strong class="batch-hist-id">${esc(b.batch_id)}</strong>

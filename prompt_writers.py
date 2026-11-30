@@ -52,9 +52,15 @@ MAX_VIDEO_PRODUCTS = 4
 # ---------------------------------------------------------------------------
 class StaticSceneDetail(BaseModel):
     brief_id: str
-    scene_description: str = Field(description="Detailed art direction for the visual scene: props, setting, lighting, composition")
-    template_id: str = Field(default="", description="Chosen layout template ID if no competitor reference used")
-    layout_notes: str = Field(description="Specific placement instruction for wordmark, headline, product and CTA")
+    concept_type: str = Field(
+        description="Chosen concept: Object Substitution / Metaphor, Macro Micro-Interaction, Ingredient-as-Environment, Visceral Sensory Close-Up, or Z-Axis Depth Layering"
+    )
+    tension: str = Field(
+        description="Chosen tension: Quiet negative space vs. bold hero object, Obsidian dark mode vs. one razor-sharp accent color, or Warm organic texture vs. crisp geometric precision"
+    )
+    final_prompt: str = Field(
+        description="Complete 6-part image-generation prompt (Format & Framing -> Concept & Subject -> Environment & Negative Space -> Lighting & Color Palette -> Typography & Verbatim Text -> Cleanliness Guardrail)"
+    )
 
 
 class StaticBatchArtDirection(BaseModel):
@@ -172,10 +178,42 @@ def build_omni_prompt(
 
 
 # ---------------------------------------------------------------------------
-# [A6] Static Prompt Writer
+_SLOP_BUZZWORDS_RE = re.compile(
+    r"\b(masterpiece|8k|ultra-detailed|hyper-realistic|trending on artstation|award-winning|epic|mind-blowing|stunning)\b",
+    re.IGNORECASE,
+)
+
+CLEANLINESS_GUARDRAIL = (
+    "Clean editorial composition, crisp legible typography, generous negative space, "
+    "natural textures, no clutter, no watermarks, no extra random text."
+)
+
+
+def _strip_ai_slop(text: str) -> str:
+    cleaned = _SLOP_BUZZWORDS_RE.sub("", text or "")
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip(" ,.;")
+    if CLEANLINESS_GUARDRAIL.lower() not in cleaned.lower():
+        cleaned = f"{cleaned}. {CLEANLINESS_GUARDRAIL}" if cleaned else CLEANLINESS_GUARDRAIL
+    return cleaned
+
+
+def _industry_typography_rule(category: str, business_type: str) -> str:
+    c = f"{category} {business_type}".lower()
+    if any(w in c for w in ("luxury", "beauty", "skincare", "cosmetic", "jewelry", "real estate", "home", "interior")):
+        return "High-contrast editorial serif headline with one italic emphasis word + tracked-out uppercase sans-serif micro-label (max 2 fonts)."
+    if any(w in c for w in ("fintech", "finance", "saas", "tech", "software", "health", "medical", "legal")):
+        return "Clean, tight-tracked geometric sans-serif, bold weight, with one keyword highlighted in the brand accent color (max 2 fonts)."
+    if any(w in c for w in ("food", "beverage", "drink", "coffee", "tea", "snack")):
+        return "Expressive custom display or playful condensed lettering on a warm, saturated backdrop (max 2 fonts)."
+    if any(w in c for w in ("fitness", "sport", "gaming", "event", "apparel", "fashion")):
+        return "Tall, condensed all-caps or stacked background display type behind a 3D foreground hero (max 2 fonts)."
+    return "Clean, tight-tracked geometric sans-serif or editorial serif headline (max 2 fonts, no CTA button)."
+
+
+# [A6] Static Prompt Writer (Senior Art Director & Creative Prompt Architect)
 # ---------------------------------------------------------------------------
 class StaticPromptWriter:
-    """Takes StaticBriefs from A5, keeps copy verbatim, and crafts multi-aspect prompts."""
+    """Senior Art Director Agent: writes simple, editorial, agency-grade 6-part prompts."""
 
     def __init__(self, client: genai.Client):
         self.client = client
@@ -189,7 +227,7 @@ class StaticPromptWriter:
         default_aspect: str = "4:5",
         preset_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """Processes a batch of up to 5 static briefs in one model call."""
+        """Processes a batch of up to 5 static briefs using the Senior Art Director Prompt Architect."""
         if not briefs:
             return []
 
@@ -200,68 +238,53 @@ class StaticPromptWriter:
         brand_kit = brand_profile.get("brand_kit", {})
         logo = brand_profile.get("logo", {})
         has_product_ref = bool(products) and business_type == "physical_product"
-        mode = detect_brand_mode(business_type, category, has_product_ref)
-        templates = templates_for_mode(mode)
-        template_menu = "\n".join(f"- {t['id']}: {t['name']} ({', '.join(t['frameworks'])})" for t in templates)
+        typo_rule = _industry_typography_rule(category, business_type)
 
-        # Resolve Creative Library Preset from Pinterest design reference atlas
-        effective_preset_id = preset_id or brand_profile.get("selected_preset_id") or "diverse"
-        preset = None
-        is_diverse_mix = (effective_preset_id == "diverse")
-        if not is_diverse_mix and effective_preset_id:
-            try:
-                from creative_library_presets import get_preset_by_id
-                preset = get_preset_by_id(effective_preset_id)
-            except Exception as e:
-                logger.warning(f"[StaticPromptWriter] could not resolve preset: {e}")
-
-        # Build prompt for LLM art direction
         brief_summaries = []
         for b in briefs:
             prod_name = products[b.product_index]["name"] if 0 <= b.product_index < len(products) else brand_profile.get("product_name", "")
             brief_summaries.append(
-                f"[{b.id}] Framework: {b.framework} | Angle: {b.angle} | Product: {prod_name}\n"
-                f"  Headline: \"{b.copy.image_headline}\" | CTA: \"{b.copy.cta}\"\n"
-                f"  Scene Direction from Strategist: {b.scene_direction}\n"
-                f"  Concept Sources: {', '.join(b.concept_source) or 'None'}"
+                f"[{b.id}] Persona: {b.persona} | Hobby Hook: {getattr(b, 'hobby_hook', '') or b.angle} | Meta Signal: {getattr(b, 'meta_signal', '') or b.framework}\n"
+                f"  Framework: {b.framework} | Angle: {b.angle} | Product: {prod_name}\n"
+                f"  Headline (verbatim, in quotes): \"{short_headline(b.copy.image_headline)}\"\n"
+                f"  Creative Context: {b.scene_direction}"
             )
 
-        if is_diverse_mix or not preset:
-            preset_section = (
-                "CREATIVE THEME STRATEGY: DIVERSE CAMPAIGN THEME MIX (PINTEREST DESIGN ATLAS)\n"
-                "- CRITICAL MANDATE: To maximize thumb-stopping variety across Meta feeds, every ad in this batch MUST employ a distinct, high-contrast creative theme tailored to its marketing framework.\n"
-                "- NEVER make every ad look the same! Vary the composition, textures, lighting, and layout archetype across briefs.\n"
-                "- Select the most fitting template_id from AVAILABLE TEMPLATES for each brief (e.g. 'split_contrast' for us_vs_them/problem_solution, 'macro_texture' for ingredient/material detail, 'model_lifestyle' for lifestyle/human touch, 'elemental_set' for sensory splash/freshness, 'marketing_bold_statement' for social proof/bold claims, 'saas_bento_grid' for tech/features, 'outdoor_light' for golden hour naturalism).\n"
-            )
-        else:
-            preset_section = (
-                f"CREATIVE LIBRARY PRESET ({preset['name']}):\n"
-                f"- Movement: {preset['movement']}\n"
-                f"- Inspiration: {preset['inspiration_source']}\n"
-                f"- Set: {preset['layout']['composition']}\n"
-                f"- Typography: {preset['typography']['headline_font_style']}\n"
-                f"- Lighting: {preset['lighting']}\n"
-                f"- Suggest template_id '{preset['id']}' or adapt template to the brief's specific framework.\n"
-            )
+        palette_str = (
+            f"Primary {brand_kit.get('primary_hex')}, Accent {brand_kit.get('accent_hex')}, "
+            f"Background {brand_kit.get('background_hex')}, Text {brand_kit.get('text_hex')}"
+            if brand_kit else (brand_profile.get("color_palette") or "2-3 intentional brand tones + neutral black/white/cream")
+        )
 
         instructions = (
-            f"You are the Senior Executive Art Director and Master Commercial Graphic Designer for {brand_name} ({category}), producing work of Pentagram / Apple / Linear caliber.\n"
-            "For each of the following static ad briefs, write precise, award-winning visual scene art direction following master graphic design principles.\n"
-            "THE COPY IS FINAL AND MUST NOT BE CHANGED.\n\n"
-            "CORE GRAPHIC DESIGN PRINCIPLES TO ENFORCE IN EVERY SCENE:\n"
-            "1. VISUAL HIERARCHY & FOCAL ANCHOR: The hero subject (product or device) must command 55-60% of visual weight as the primary optical entry point. Avoid competing secondary focal points.\n"
-            "2. COMPOSITION & NEGATIVE SPACE: Maintain 25-35% calm, uncluttered negative space. Keep an 8% outer margin safety zone for Meta mobile feeds.\n"
-            "3. 60-30-10 COLOR HARMONY: 60% dominant background canvas tone, 30% structural secondary palette, 10% intentional high-contrast accent pop reserved strictly for the CTA and brand mark.\n"
-            "4. TACTILE MATERIALITY & DIRECTIONAL LIGHTING: Specify 45-degree directional raking light, soft contact shadows grounding objects in physical space, and authentic physical materials (honed travertine, brushed metal, frosted glass, micro-cement, linen weave, natural dewy skin with real pores).\n"
-            "5. ANTI-AI SLOP GUARDRAILS: Strictly forbid levitating abstract cubes/orbs, generic purple/cyan neon cyber-mush, plastic airbrushed skin, and deformed anatomy. Any screens or devices must be strictly upright and oriented normally (never inverted or upside-down).\n\n"
-            f"BRAND KIT: Primary {brand_kit.get('primary_hex')}, Accent {brand_kit.get('accent_hex')}, Mood {brand_kit.get('visual_mood')}\n"
-            + preset_section
-            + f"\nAVAILABLE TEMPLATES:\n{template_menu}\n\n"
-            f"BRIEFS TO ART DIRECT:\n" + "\n\n".join(brief_summaries) + "\n\n"
-            "CRITICAL: Never use proper personal names (e.g., 'Ananya', 'Sarah') in scene descriptions. Describe talent "
-            "anonymously and realistically ('A 25-year-old woman in casual office wear'). Avoid any celebrity likeness, famous actors, "
-            "or glamorous influencer tropes.\n"
-            "Return a scene_description and layout_notes for each brief."
+            f"# Role: Senior Art Director & Creative Prompt Architect for {brand_name} ({category})\n"
+            "Write simple, easy-to-execute, editorial image-generation prompts—never generic AI slop.\n\n"
+            "## 1. Anti-AI-Slop Rules (STRICTLY FORBIDDEN)\n"
+            "- Never use empty buzzwords: 'masterpiece', '8k', 'ultra-detailed', 'hyper-realistic', 'trending on artstation', 'award-winning', 'epic', 'mind-blowing', 'stunning'.\n"
+            "- Never use plastic/airbrushed skin, glowing neon holograms, floating random particles/sparkles, rainbow gradients, cheesy starburst discount stickers, or busy collages.\n"
+            "- Protect 35-50% clean negative space on every canvas—using NATURAL, CONTINUOUS scene space (calm out-of-focus background, clean studio backdrop, open table expanse, or soft shadow falloff). NEVER create boxy solid-color split panels, hard-cut rectangular sidebars, or pasted-on top/bottom color bars.\n"
+            "- Never use heavy drop-shadows, 3D bevels, thick outlines, or loud gradient boxes behind text. Use bare editorial text.\n"
+            "- Never use proper personal names; describe any person as photogenic, well-groomed, with age, styling, and clear, smooth, healthy blemish-free skin (no pimples, acne, or blemishes).\n\n"
+            "## 2. Conceptualisation Protocol (Full-Bleed & Cohesive)\n"
+            "Create a single, full-bleed, edge-to-edge photographic or studio composition (NO split-screen color blocks or boxed text panels). "
+            "For each brief, pick ONE strong concept (Object Substitution / Metaphor, Macro Micro-Interaction, Ingredient-as-Environment, Visceral Sensory Close-Up, or Z-Axis Depth Layering) "
+            "and pair it with ONE tension (Quiet negative space vs. bold hero object, Obsidian dark mode vs. one razor-sharp accent color, or Warm organic texture vs. crisp geometric precision).\n\n"
+            "## 3. Typography, Logo Placement & Contrast Discipline\n"
+            f"- Typography voice for this industry: {typo_rule}\n"
+            f"- Brand Palette (lock to max 2-3 intentional colors + neutral black/white/cream): {palette_str}\n"
+            "- LOGO IN TOP-RIGHT CORNER (MANDATORY): Always place the brand logo/wordmark small, crisp, and high-contrast in the TOP-RIGHT CORNER (6-8% inset from top and right edges). Never place it on the left or center, and never invent extra icons.\n"
+            "- Keep Headline (2-5 words) verbatim in quotes. Never alter the copy. Place the headline naturally in the clean negative space of the scene (not inside a solid-color bar).\n"
+            "- NO IN-IMAGE CTA (CRITICAL): Do NOT render any CTA button, pill, badge, or 'Shop Now'/'Apply Now'/'Learn More' text inside the image.\n"
+            "- HIGH TEXT CONTRAST (CRITICAL): Place the headline ONLY on clean negative space with strong luminance contrast—crisp light/white text on deep dark tones (or a subtle feathered dark gradient scrim), or deep dark/charcoal text on clean light/cream surfaces. Never place text over busy textures or low-contrast mid-tones.\n"
+            "- Specify physical lighting ('soft diffused editorial studio key light', 'crisp rim lighting', 'warm golden-hour side light') and physical materials ('matte-anodized aluminum', 'frosted glass', 'heavyweight cotton paper grain', 'clear smooth healthy skin').\n\n"
+            "## 4. Required 6-Part Output Structure for `final_prompt`\n"
+            "1. Format & Framing (full-bleed edge-to-edge camera angle + composition; NO split-screen panels or bars)\n"
+            "2. Concept & Subject (single focal hero object/person + tactile material details)\n"
+            "3. Environment & Negative Space (continuous full-bleed backdrop, surface texture, where the 35-50% natural breathing room sits)\n"
+            "4. Lighting & Color Palette (2-3 exact colors, light direction, shadow quality)\n"
+            "5. Typography, Logo & Verbatim Text (small high-contrast brand logo/wordmark pinned to TOP-RIGHT corner; headline font style, weight, placement on high-contrast negative space, verbatim quoted Headline ONLY — no CTA button)\n"
+            f"6. Cleanliness Guardrail: End with \"{CLEANLINESS_GUARDRAIL}\"\n\n"
+            "BRIEFS:\n" + "\n\n".join(brief_summaries)
         )
 
         try:
@@ -272,137 +295,85 @@ class StaticPromptWriter:
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=StaticBatchArtDirection,
-                    temperature=0.7,
+                    temperature=0.75,
                 ),
             )
             data = json.loads(response.text)
             art_map = {item["brief_id"]: item for item in data.get("scenes", [])}
         except Exception as e:
-            logger.warning(f"[A6/Writer] Art direction call failed, fallback to brief direction: {e}")
+            logger.warning(f"[A6/Writer] Art Director prompt call failed, using fallback: {e}")
             art_map = {}
 
         results: List[Dict[str, Any]] = []
         for idx, brief in enumerate(briefs, start=1):
             art = art_map.get(brief.id, {})
-            scene_desc = art.get("scene_description") or brief.scene_direction
             forbidden_names = [brief.persona, (brand_profile.get("bullseye_target") or {}).get("persona_name", "")]
-            scene_desc = sanitize_visual_prompt(scene_desc, forbidden_names)
-            chosen_tmpl = (art.get("template_id") or "").strip()
 
-            # Theme resolution: if diverse mix or no preset, dynamically resolve contrasting theme
-            if is_diverse_mix or not preset:
-                from creative_library_presets import get_diverse_theme_for_brief
-                theme_info = get_diverse_theme_for_brief(
-                    framework=brief.framework,
-                    category=category,
-                    business_type=business_type,
-                    index=idx - 1,
-                    chosen_tmpl=chosen_tmpl,
-                )
-                brief_theme_id = theme_info["id"]
-                brief_theme_name = theme_info["name"]
-                brief_theme_movement = theme_info["movement"]
-                brief_theme_refs = theme_info.get("reference_pins", [])
-                chosen_tmpl = theme_info.get("template_id") or brief_theme_id
-            else:
-                brief_theme_id = preset["id"]
-                brief_theme_name = preset["name"]
-                brief_theme_movement = preset["movement"]
-                brief_theme_refs = preset.get("reference_pins", [])
-                if not chosen_tmpl or chosen_tmpl in ("chaos_grid", "metaphor_object", "consolidation", "product_moment", "control_panel", "levitation_device"):
-                    chosen_tmpl = preset["id"]
-
-            # Resolve product
             prod = products[brief.product_index] if 0 <= brief.product_index < len(products) else None
             prod_name = prod["name"] if prod else (brand_profile.get("product_name") or "")
             prod_lock = prod["lock"] if prod else (brand_profile.get("product_visual_description") or "")
             prod_img_idx = prod["index"] if prod else 0
 
-            # Resolve competitor reference if cited in concept_source
-            ref_match = None
-            image_refs = references.get("image", {})
-            for src in (brief.concept_source or []):
-                m = re.search(r"\bR0*(\d+)\b", str(src), re.IGNORECASE)
-                if m:
-                    r_key = f"R{int(m.group(1))}"
-                    if r_key in image_refs:
-                        ref_match = image_refs[r_key]
-                        break
-                clean_src = str(src).strip("[] ").upper()
-                if clean_src in image_refs:
-                    ref_match = image_refs[clean_src]
-                    break
-
-            # Fallback: if competitor references exist in image_refs, pair the brief with an available competitor reference
-            if not ref_match and image_refs:
-                matching_by_framework = [
-                    r for r in image_refs.values()
-                    if r.get("framework") == brief.framework or r.get("angle") == brief.angle
-                ]
-                if matching_by_framework:
-                    ref_match = matching_by_framework[0]
-                else:
-                    ref_keys = list(image_refs.keys())
-                    ref_match = image_refs[ref_keys[(idx - 1) % len(ref_keys)]]
-
-            # Build blueprint
             headline_clean = short_headline(brief.copy.image_headline)
             cta_clean = short_headline(brief.copy.cta, MAX_CTA_WORDS) or "Shop Now"
             meta_headline_clean = brief.copy.meta_headline or headline_clean
+
+            raw_prompt = (art.get("final_prompt") or "").strip()
+            if not raw_prompt:
+                raw_prompt = (
+                    f"Full-bleed continuous hero composition for {brand_name}'s {prod_name} (no split-screen color bars or side panels). "
+                    f"{brief.scene_direction}. Generous 40% natural continuous negative space. "
+                    f"Soft diffused editorial studio key light, palette {palette_str}. "
+                    f"Logo: small high-contrast \"{brand_name}\" wordmark/logo pinned in the TOP-RIGHT CORNER (6-8% margin). "
+                    f"Typography: {typo_rule} High-contrast Headline \"{headline_clean}\" on clean negative space (no CTA button or pill)."
+                )
+            core_prompt = _strip_ai_slop(sanitize_visual_prompt(raw_prompt, forbidden_names))
+
+            ref_anchors = []
+            if has_product_ref and prod_lock:
+                ref_anchors.append(
+                    f"IMAGE 1 = PRODUCT-REF ({prod_name} by {brand_name}): reproduce exact shape, colors, materials, and label text: {prod_lock[:600]}"
+                )
+            if logo.get("path"):
+                logo_num = 2 if (has_product_ref and prod_lock) else 1
+                ref_anchors.append(
+                    f"IMAGE {logo_num} = BRAND LOGO: place ONLY this exact authentic {brand_name} logo small, crisp, and high-contrast in the TOP-RIGHT CORNER (6-8% inset from top and right edges). Do NOT redraw, invent extra icons, or move it elsewhere."
+                )
+            else:
+                ref_anchors.append(
+                    f"BRAND WORDMARK: place \"{brand_name}\" small, crisp, and high-contrast ONLY in the TOP-RIGHT CORNER (6-8% inset from top and right edges). Never invent extra icons."
+                )
+            anchor_prefix = ("\n".join(ref_anchors) + "\n\n") if ref_anchors else ""
+
+            aspect_prompts = {
+                asp: f"Format: {asp} commercial ad creative.\n{anchor_prefix}{core_prompt}"
+                for asp in ("1:1", "4:5", "9:16")
+            }
 
             blueprint = {
                 "creative_id": brief.id,
                 "framework_key": brief.framework,
                 "framework_name": brief.angle,
-                "template_id": chosen_tmpl,
+                "template_id": "editorial_art_director",
                 "headline": meta_headline_clean,
                 "image_headline": headline_clean,
                 "cta": cta_clean,
                 "primary_text": brief.copy.primary_text,
-                "visual_prompt": scene_desc,
+                "visual_prompt": core_prompt,
+                "art_director_prompt": aspect_prompts.get(default_aspect, aspect_prompts["4:5"]),
+                "concept_type": art.get("concept_type") or "Editorial Hero",
+                "tension": art.get("tension") or "Quiet negative space vs. bold hero object",
                 "callout_points": [],
                 "comparison_theirs": "",
                 "target_audience_resonance": brief.angle,
-                "preset_id": brief_theme_id,
-                "preset_name": brief_theme_name,
-                "preset_movement": brief_theme_movement,
-                "preset_references": brief_theme_refs,
             }
-            blueprint["template_id"] = resolve_template_id(blueprint, mode, category)
-
-            if ref_match:
-                blueprint["reference"] = {k: ref_match.get(k) for k in (
-                    "ref_id", "run_id", "media_path", "image_url", "competitor", "angle", "composition",
-                    "product_presence", "people", "setting", "lighting", "text_overlay_density", "typography_feel",
-                )}
-                blueprint["concept"] = f"Layout inspired by {ref_match.get('competitor')}"
-
-            # Generate prompts for multiple aspect ratios
-            aspect_prompts = {}
-            for asp in ("1:1", "4:5", "9:16"):
-                aspect_prompts[asp] = build_native_in_image_ad_prompt(
-                    blueprint=blueprint,
-                    brand_name=brand_name,
-                    product_name=prod_name,
-                    product_category=category,
-                    target_audience_persona=(brand_profile.get("bullseye_target") or {}).get("snapshot", ""),
-                    aspect_ratio=asp,
-                    product_visual_description=prod_lock,
-                    color_palette=brand_profile.get("color_palette") or "",
-                    business_type=business_type,
-                    has_product_ref=has_product_ref,
-                    setting=brand_profile.get("setting") or "",
-                    talent=(brand_profile.get("bullseye_target") or {}).get("casting_description", ""),
-                    brand_kit=brand_kit,
-                    has_logo=bool(logo.get("path")),
-                    logo_tone=logo.get("tone") or "dark",
-                    has_layout_ref=bool(ref_match),
-                    preset_id=None if is_diverse_mix else (preset["id"] if preset else None),
-                )
 
             results.append({
                 "id": brief.id,
                 "brief_id": brief.id,
+                "persona": brief.persona,
+                "hobby_hook": getattr(brief, "hobby_hook", ""),
+                "meta_signal": getattr(brief, "meta_signal", ""),
                 "angle_name": brief.angle,
                 "stage": brief.stage,
                 "framework": brief.framework,
@@ -411,13 +382,15 @@ class StaticPromptWriter:
                 "product_lock": prod_lock,
                 "product_image_index": prod_img_idx,
                 "proof_ids": brief.proof_ids,
-                "preset_id": brief_theme_id,
-                "preset_name": brief_theme_name,
-                "preset_movement": brief_theme_movement,
-                "preset_references": brief_theme_refs,
-                "template_name": (f"Layout from {ref_match['competitor']}" if ref_match else (brief_theme_name or TEMPLATES.get(blueprint["template_id"], {}).get("name") or "Meta Creative")),
-                "reference": {"competitor": ref_match["competitor"], "image_url": ref_match["image_url"]} if ref_match else None,
+                "template_name": art.get("concept_type") or "Art Director Concept",
+                "reference": None,
                 "blueprint": blueprint,
+                "copy": {
+                    "image_headline": headline_clean,
+                    "cta": cta_clean,
+                    "meta_headline": meta_headline_clean,
+                    "primary_text": brief.copy.primary_text,
+                },
                 "prompt_preview": aspect_prompts.get(default_aspect, aspect_prompts["4:5"]),
                 "prompts_by_aspect": aspect_prompts,
                 "checks": {
@@ -438,15 +411,14 @@ class StaticPromptWriter:
         references: Dict[str, Any],
         aspect: str = "4:5",
     ) -> Dict[str, Any]:
-        """Rewrites a single static ad that failed critic check based on critic notes."""
+        """Rewrites a single static ad that failed critic check using the Senior Art Director rubric."""
         prompt = (
-            f"You are the Art Director fixing an image ad prompt that failed review.\n"
-            f"Ad ID: {current_ad.get('id')}\n"
-            f"Current Visual Prompt: {current_ad.get('blueprint', {}).get('visual_prompt')}\n"
+            "You are the Senior Art Director & Creative Prompt Architect fixing an image prompt that failed QA.\n"
+            f"Current Prompt: {current_ad.get('blueprint', {}).get('visual_prompt')}\n"
             f"CRITIC'S REWRITE NOTE: {critic_notes}\n\n"
-            "Rewrite the visual scene description to fix every issue mentioned by the critic.\n"
-            "Keep the scene realistic, brand-aligned, and suitable for commercial Meta advertising.\n"
-            "Return only the updated scene description text."
+            "Rewrite the prompt following the 6-part structure (Full-bleed continuous Format & Framing with NO solid-color split bars or side panels, Concept & Subject, "
+            "Natural Continuous Negative Space 35-50%, Lighting & Color Palette, Brand logo/wordmark pinned small in TOP-RIGHT corner + Headline with high-contrast legibility and NO CTA button/pill, Cleanliness Guardrail). "
+            "No AI-slop buzzwords. Return only the updated prompt."
         )
 
         try:
@@ -455,41 +427,19 @@ class StaticPromptWriter:
                 model=TEXT_MODEL,
                 contents=prompt,
             )
-            new_scene = resp.text.strip()
+            new_core = _strip_ai_slop(resp.text.strip())
         except Exception as e:
             logger.warning(f"[A6/Writer] Rewrite call failed: {e}")
-            new_scene = current_ad.get("blueprint", {}).get("visual_prompt", "") + " " + critic_notes
+            new_core = _strip_ai_slop(current_ad.get("blueprint", {}).get("visual_prompt", "") + " " + critic_notes)
 
         updated = dict(current_ad)
-        updated["blueprint"]["visual_prompt"] = new_scene
+        updated["blueprint"]["visual_prompt"] = new_core
+        updated["blueprint"]["art_director_prompt"] = f"Format: {aspect} commercial ad creative.\n{new_core}"
 
-        # Rebuild prompt preview
-        prod_lock = current_ad.get("product_lock", "")
-        prod_name = current_ad.get("product_name", "")
-        brand_kit = brand_profile.get("brand_kit", {})
-        logo = brand_profile.get("logo", {})
-
-        aspect_prompts = {}
-        for asp in ("1:1", "4:5", "9:16"):
-            aspect_prompts[asp] = build_native_in_image_ad_prompt(
-                blueprint=updated["blueprint"],
-                brand_name=brand_profile.get("brand_name", ""),
-                product_name=prod_name,
-                product_category=brand_profile.get("product_category", ""),
-                target_audience_persona=(brand_profile.get("bullseye_target") or {}).get("snapshot", ""),
-                aspect_ratio=asp,
-                product_visual_description=prod_lock,
-                color_palette=brand_profile.get("color_palette") or "",
-                business_type=brand_profile.get("business_type", "physical_product"),
-                has_product_ref=bool(prod_lock),
-                setting=brand_profile.get("setting") or "",
-                talent=(brand_profile.get("bullseye_target") or {}).get("casting_description", ""),
-                brand_kit=brand_kit,
-                has_logo=bool(logo.get("path")),
-                logo_tone=logo.get("tone") or "dark",
-                has_layout_ref=bool(current_ad.get("reference")),
-            )
-
+        aspect_prompts = {
+            asp: f"Format: {asp} commercial ad creative.\n{new_core}"
+            for asp in ("1:1", "4:5", "9:16")
+        }
         updated["prompts_by_aspect"] = aspect_prompts
         updated["prompt_preview"] = aspect_prompts.get(aspect, aspect_prompts["4:5"])
         return updated
@@ -527,7 +477,8 @@ class VideoScriptWriter:
         for b in briefs:
             featured = [products[p]["name"] for p in b.product_indexes if 0 <= p < len(products)]
             brief_summaries.append(
-                f"[{b.id}] Format: {b.format} | Angle: {b.angle} | Products: {', '.join(featured) or 'Hero Product'}\n"
+                f"[{b.id}] Persona: {b.persona} | Hobby Hook: {getattr(b, 'hobby_hook', '') or b.angle} | Meta Signal: {getattr(b, 'meta_signal', '') or b.format}\n"
+                f"  Format: {b.format} | Angle: {b.angle} | Products: {', '.join(featured) or 'Hero Product'}\n"
                 f"  Hook Line (verbatim): \"{b.copy.hook_line}\"\n"
                 f"  Voiceover (verbatim): \"{b.copy.voiceover}\"\n"
                 f"  Input Beats: {'; '.join(f'{beat.time}: {beat.visual}' for beat in b.beats)}"
@@ -626,6 +577,9 @@ class VideoScriptWriter:
             results.append({
                 "id": brief.id,
                 "brief_id": brief.id,
+                "persona": brief.persona,
+                "hobby_hook": getattr(brief, "hobby_hook", ""),
+                "meta_signal": getattr(brief, "meta_signal", ""),
                 "angle_name": brief.angle,
                 "stage": brief.stage,
                 "format": brief.format,

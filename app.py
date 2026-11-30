@@ -50,7 +50,10 @@ from competitor_ad_routes import router as competitor_ad_router  # noqa: E402
 from campaign_flow import router as campaign_flow_router  # noqa: E402
 from batch_prompt_engine import batch_prompt_router  # noqa: E402
 from demo_session_routes import router as demo_session_router  # noqa: E402
-from access import current_plan, plan_summary, require_feature  # noqa: E402
+from access import current_plan, current_user, plan_summary, require_feature  # noqa: E402
+import credits  # noqa: E402
+import higgsfield_provider  # noqa: E402
+from pricing import image_credits, video_credits  # noqa: E402
 from upgrade_routes import router as upgrade_router  # noqa: E402
 from auth import router as auth_router  # noqa: E402
 from saved_routes import router as saved_router  # noqa: E402
@@ -154,6 +157,8 @@ async def check_env():
     key = os.environ.get("GEMINI_API_KEY", "")
     return {
         "gemini_ready": bool(key and key.strip()),
+        "higgsfield_ready": higgsfield_provider.has_key(),
+        "media_provider": "higgsfield" if higgsfield_provider.enabled() else "gemini",
         "supabase_ready": bool(os.environ.get("SUPABASE_URL")),
     }
 
@@ -344,40 +349,48 @@ async def render_meta_creative_suite_one(
         except ValueError:
             brand_kit = None
 
+        cur_user = await current_user(request)
+        cur_plan = await current_plan(request)
+        tx_id = await credits.charge_credits(
+            cur_user, cur_plan, "campaign_image", image_credits(model, "1K", 1), model=model
+        )
+
         product_bytes = None
         mime_type = "image/png"
         if product_image and product_image.filename:
             product_bytes, _, mime_type = await read_upload(product_image, IMAGE_EXTS, ".png", MAX_IMAGE_BYTES)
 
-        result = await generate_single_meta_creative(
-            blueprint=blueprint,
-            brand_name=brand_name,
-            product_name=product_name,
-            product_category=product_category,
-            target_audience_persona=target_audience_persona,
-            aspect_ratio=aspect_ratio,
-            product_image_path=product_image_path,
-            product_bytes=product_bytes,
-            mime_type=mime_type,
-            custom_directive=custom_directive,
-            client=require_client(x_api_key),
-            product_visual_description=product_visual_description,
-            color_palette=color_palette,
-            business_type=business_type,
-            setting=setting,
-            talent=on_screen_talent,
-            brand_kit=brand_kit if isinstance(brand_kit, dict) else None,
-            logo_path=logo_path,
-            logo_tone=logo_tone if logo_tone in ("dark", "light") else "dark",
-            model=model,
-        )
+        try:
+            result = await generate_single_meta_creative(
+                blueprint=blueprint,
+                brand_name=brand_name,
+                product_name=product_name,
+                product_category=product_category,
+                target_audience_persona=target_audience_persona,
+                aspect_ratio=aspect_ratio,
+                product_image_path=product_image_path,
+                product_bytes=product_bytes,
+                mime_type=mime_type,
+                custom_directive=custom_directive,
+                client=require_client(x_api_key),
+                product_visual_description=product_visual_description,
+                color_palette=color_palette,
+                business_type=business_type,
+                setting=setting,
+                talent=on_screen_talent,
+                brand_kit=brand_kit if isinstance(brand_kit, dict) else None,
+                logo_path=logo_path,
+                logo_tone=logo_tone if logo_tone in ("dark", "light") else "dark",
+                model=model,
+            )
+        except Exception as gen_err:
+            await credits.refund_credits(cur_user, cur_plan, tx_id, str(gen_err))
+            raise
 
         # Auto-save campaign ad generation to user library & project storage
         if result and result.get("status") == "success":
             try:
-                from access import current_user
                 import database
-                cur_user = await current_user(request)
                 ref_images = []
                 if product_image_path:
                     ref_images.append(product_image_path)
@@ -432,13 +445,15 @@ STYLE_PRESETS = {
 @app.get("/api/image-studio/models")
 async def get_image_studio_models():
     """Available image generation models, resolutions, and default selection."""
+    hf_on = higgsfield_provider.enabled()
     return {
+        "provider": "higgsfield" if hf_on else "gemini",
         "models": [
             {
                 "key": k,
-                "label": v["label"],
+                "label": higgsfield_provider.image_label(k) if hf_on else v["label"],
                 "max_refs": v["max_refs"],
-                "id": image_model(k)["id"],
+                "id": higgsfield_provider.IMAGE_MODEL_ID if hf_on else image_model(k)["id"],
             }
             for k, v in IMAGE_MODELS.items()
         ],
@@ -493,6 +508,13 @@ async def generate_studio_image(
         res_clean = (resolution or DEFAULT_IMAGE_RESOLUTION).strip().upper()
         if res_clean not in GEMINI_IMAGE_RESOLUTIONS:
             res_clean = DEFAULT_IMAGE_RESOLUTION
+
+        cur_user = await current_user(request)
+        cur_plan = await current_plan(request)
+        per_image_cost = image_credits(model_key, res_clean, 1)
+        tx_id = await credits.charge_credits(
+            cur_user, cur_plan, "image_generation", per_image_cost * len(prompt_list), model=model_key
+        )
 
         # Collect reference images (supports both reference_images list and legacy product_image)
         upload_files: List[UploadFile] = [f for f in (reference_images or []) if f and f.filename]
@@ -586,17 +608,29 @@ async def generate_studio_image(
                     "error": str(e)
                 }
 
-        results = await asyncio.gather(*(render_one(p, i) for i, p in enumerate(prompt_list)))
-        successful = [r for r in results if r.get("status") == "success"]
-        if not successful:
-            first_err = next((r.get("error") for r in results if r.get("error")), "Image generation failed.")
-            raise HTTPException(status_code=502, detail=first_err)
+        try:
+            results = await asyncio.gather(*(render_one(p, i) for i, p in enumerate(prompt_list)))
+            successful = [r for r in results if r.get("status") == "success"]
+            failed_count = len(results) - len(successful)
+            if not successful:
+                await credits.refund_credits(cur_user, cur_plan, tx_id, "All image prompts failed")
+                first_err = next((r.get("error") for r in results if r.get("error")), "Image generation failed.")
+                raise HTTPException(status_code=502, detail=first_err)
+            if failed_count > 0:
+                # Refund only the failed portion
+                await credits.charge_credits(
+                    cur_user, cur_plan, "refund", -(per_image_cost * failed_count),
+                    model=model_key, notes=f"Partial refund for {failed_count} failed image(s)"
+                )
+        except HTTPException:
+            raise
+        except Exception as batch_err:
+            await credits.refund_credits(cur_user, cur_plan, tx_id, str(batch_err))
+            raise
 
         # Automatically store any generations from users for them to access anytime with prompts & uploaded references
         try:
-            from access import current_user
             import database
-            cur_user = await current_user(request)
             for s in successful:
                 saved_rec = await database.save_creative(
                     user=cur_user,
@@ -719,11 +753,18 @@ async def generate_omni_video_background(
     user_id: str = "",
     user_email: str = "",
     folder_id: str = "",
+    tx_id: Optional[str] = None,
+    user_obj: Optional[dict] = None,
+    user_plan: str = "free",
 ):
     try:
         prompt = sanitize_video_prompt(prompt)
-        client = get_client(api_key)
-        if not client:
+        # Higgsfield renders everything except video-to-video edits, which stay on Omni Flash
+        use_hf = higgsfield_provider.enabled() and mode != "edit_video"
+        engine_label, model_used = ("Higgsfield", "higgsfield") if use_hf else ("Omni Flash", "omni-flash")
+        client = None if use_hf else get_client(api_key)
+        if not use_hf and not client:
+            await credits.refund_credits(user_obj, user_plan, tx_id, "Missing Gemini API key")
             persist_job_update(job_id, {"status": "failed", "error": "A Gemini API key is required for Omni Flash. Add it under API Keys."}, video_jobs)
             return
 
@@ -783,94 +824,119 @@ async def generate_omni_video_background(
         omni_prompt += f"NEGATIVE PROMPT (strictly avoid): {combined_negative}\n"
         omni_prompt = sanitize_video_prompt(omni_prompt)
 
-        def encode(path: str, kind: str) -> dict:
-            with open(path, "rb") as f:
-                return {"type": kind, "data": _b64(f.read()), "mime_type": mime_for_path(path)}
-
-        inputs = []
-        if mode == "first_last_frame":
-            inputs += [encode(p, "image") for p in (first_frame_path, last_frame_path) if p and os.path.exists(p)]
-        elif mode == "edit_video" and source_video_path and os.path.exists(source_video_path):
-            inputs.append(encode(source_video_path, "video"))
-        else:
-            inputs += [encode(p, "image") for p in reference_image_paths if p and os.path.exists(p)]
-        inputs.append({"type": "text", "text": omni_prompt})
-
-        logger.info(f"Dispatching Omni Flash video job {job_id} (mode={mode}, res={res_clean}, ratio={aspect_ratio}, dur={duration}s)...")
-        persist_job_update(job_id, {"status": "processing", "progress_msg": "Omni Flash is rendering the video..."}, video_jobs)
-
         video_b64 = None
-        try:
-            resp_fmt = {"type": "video"}
-            if aspect_ratio in ("9:16", "16:9"):
-                resp_fmt["aspect_ratio"] = aspect_ratio
-            if res_clean in ("1080p", "4k"):
-                resp_fmt["resolution"] = res_clean
-            request = {"model": OMNI_MODEL, "input": inputs, "response_format": resp_fmt}
-            try:
-                interaction = await asyncio.to_thread(client.interactions.create, **request)
-            except Exception as fmt_err:
-                if "response_format" in str(fmt_err).lower() or "resolution" in str(fmt_err).lower():
-                    resp_fmt.pop("resolution", None)
-                    request["response_format"] = resp_fmt
-                    interaction = await asyncio.to_thread(client.interactions.create, **request)
-                else:
-                    raise
-            video_b64 = _extract_interaction_video(interaction)
-        except Exception as api_err:
-            # Client errors (spend cap, blocked input, bad request) fail the same way on the fallback,
-            # so retrying would only add a second billable call
-            if _is_client_error(api_err):
-                raise
-            logger.warning(f"Interactions API attempt failed: {api_err}. Trying generate_videos fallback...")
-            try:
-                config_args = {"aspect_ratio": aspect_ratio, "resolution": res_clean, "duration_seconds": duration}
-                config_args["negative_prompt"] = combined_negative
+        if use_hf:
+            ref_paths = [p for p in (reference_image_paths or []) if p and os.path.exists(p)]
+            hf_prompt = _paste_block(prompt)
+            if mode != "first_last_frame" and ref_paths:
+                hf_prompt = (
+                    "Use the reference images for the product and subject. Keep the product exactly as it looks "
+                    f"in them: same shape, label, colours and branding.\n\n{hf_prompt}"
+                )
+            avoid = "upside-down or mirrored screens and devices, warped hands, extra fingers, hex colour codes on screen"
+            if negative_prompt and negative_prompt.strip():
+                avoid = f"{negative_prompt.strip()}, {avoid}"
+            hf_prompt = sanitize_video_prompt(f"{hf_prompt}\n\nAvoid: {avoid}.")
+            omni_prompt = hf_prompt  # logged if the request is blocked
+            model_used = higgsfield_provider.video_model_for(mode, bool(ref_paths))
+            logger.info(f"Dispatching Higgsfield video job {job_id} ({model_used}, res={res_clean}, ratio={aspect_ratio}, dur={duration}s)...")
+            persist_job_update(job_id, {"status": "processing", "progress_msg": "Higgsfield is rendering the video..."}, video_jobs)
+            video_bytes, model_used = await asyncio.to_thread(
+                higgsfield_provider.generate_video,
+                mode, hf_prompt, aspect_ratio, res_clean, duration,
+                ref_paths, first_frame_path, last_frame_path,
+            )
+            video_b64 = _b64(video_bytes)
+        else:
+            def encode(path: str, kind: str) -> dict:
+                with open(path, "rb") as f:
+                    return {"type": kind, "data": _b64(f.read()), "mime_type": mime_for_path(path)}
 
-                first_path = first_frame_path if mode == "first_last_frame" else (reference_image_paths[0] if reference_image_paths else None)
-                first_img = None
-                if first_path and os.path.exists(first_path):
-                    with open(first_path, "rb") as f:
-                        first_img = types.Image(image_bytes=f.read())
-                if mode == "first_last_frame" and last_frame_path and os.path.exists(last_frame_path):
-                    with open(last_frame_path, "rb") as f:
-                        config_args["last_frame"] = types.Image(image_bytes=f.read())
+            inputs = []
+            if mode == "first_last_frame":
+                inputs += [encode(p, "image") for p in (first_frame_path, last_frame_path) if p and os.path.exists(p)]
+            elif mode == "edit_video" and source_video_path and os.path.exists(source_video_path):
+                inputs.append(encode(source_video_path, "video"))
+            else:
+                inputs += [encode(p, "image") for p in reference_image_paths if p and os.path.exists(p)]
+            inputs.append({"type": "text", "text": omni_prompt})
 
+            logger.info(f"Dispatching Omni Flash video job {job_id} (mode={mode}, res={res_clean}, ratio={aspect_ratio}, dur={duration}s)...")
+            persist_job_update(job_id, {"status": "processing", "progress_msg": "Omni Flash is rendering the video..."}, video_jobs)
+
+            video_b64 = None
+            try:
+                resp_fmt = {"type": "video"}
+                if aspect_ratio in ("9:16", "16:9"):
+                    resp_fmt["aspect_ratio"] = aspect_ratio
+                if res_clean in ("1080p", "4k"):
+                    resp_fmt["resolution"] = res_clean
+                request = {"model": OMNI_MODEL, "input": inputs, "response_format": resp_fmt}
                 try:
-                    op = await asyncio.to_thread(
-                        client.models.generate_videos,
-                        model=OMNI_MODEL,
-                        prompt=sanitize_video_prompt(prompt),
-                        image=first_img,
-                        config=types.GenerateVideosConfig(**config_args),
-                    )
-                except Exception as gen_cfg_err:
-                    if "resolution" in str(gen_cfg_err).lower() and res_clean == "4k":
-                        config_args["resolution"] = "1080p"
+                    interaction = await asyncio.to_thread(client.interactions.create, **request)
+                except Exception as fmt_err:
+                    if "response_format" in str(fmt_err).lower() or "resolution" in str(fmt_err).lower():
+                        resp_fmt.pop("resolution", None)
+                        request["response_format"] = resp_fmt
+                        interaction = await asyncio.to_thread(client.interactions.create, **request)
+                    else:
+                        raise
+                video_b64 = _extract_interaction_video(interaction)
+            except Exception as api_err:
+                # Client errors (spend cap, blocked input, bad request) fail the same way on the fallback,
+                # so retrying would only add a second billable call
+                if _is_client_error(api_err):
+                    raise
+                logger.warning(f"Interactions API attempt failed: {api_err}. Trying generate_videos fallback...")
+                try:
+                    config_args = {"aspect_ratio": aspect_ratio, "resolution": res_clean, "duration_seconds": duration}
+                    config_args["negative_prompt"] = combined_negative
+
+                    first_path = first_frame_path if mode == "first_last_frame" else (reference_image_paths[0] if reference_image_paths else None)
+                    first_img = None
+                    if first_path and os.path.exists(first_path):
+                        with open(first_path, "rb") as f:
+                            first_img = types.Image(image_bytes=f.read())
+                    if mode == "first_last_frame" and last_frame_path and os.path.exists(last_frame_path):
+                        with open(last_frame_path, "rb") as f:
+                            config_args["last_frame"] = types.Image(image_bytes=f.read())
+
+                    try:
                         op = await asyncio.to_thread(
                             client.models.generate_videos,
                             model=OMNI_MODEL,
-                            prompt=prompt,
+                            prompt=sanitize_video_prompt(prompt),
                             image=first_img,
                             config=types.GenerateVideosConfig(**config_args),
                         )
-                    else:
-                        raise
+                    except Exception as gen_cfg_err:
+                        if "resolution" in str(gen_cfg_err).lower() and res_clean == "4k":
+                            config_args["resolution"] = "1080p"
+                            op = await asyncio.to_thread(
+                                client.models.generate_videos,
+                                model=OMNI_MODEL,
+                                prompt=prompt,
+                                image=first_img,
+                                config=types.GenerateVideosConfig(**config_args),
+                            )
+                        else:
+                            raise
 
-                deadline = time.time() + 1200
-                while not op.done:
-                    if time.time() > deadline:
-                        raise TimeoutError("Omni Flash generate_videos timed out after 20 minutes")
-                    await asyncio.sleep(5)
-                    op = await asyncio.to_thread(client.operations.get, op)
-                if op.response and op.response.generated_videos:
-                    video_b64 = _b64(op.response.generated_videos[0].video.video_bytes)
-            except Exception as gen_err:
-                logger.error(f"Fallback generate_videos also failed: {gen_err}")
-                raise api_err
+                    deadline = time.time() + 1200
+                    while not op.done:
+                        if time.time() > deadline:
+                            raise TimeoutError("Omni Flash generate_videos timed out after 20 minutes")
+                        await asyncio.sleep(5)
+                        op = await asyncio.to_thread(client.operations.get, op)
+                    if op.response and op.response.generated_videos:
+                        video_b64 = _b64(op.response.generated_videos[0].video.video_bytes)
+                except Exception as gen_err:
+                    logger.error(f"Fallback generate_videos also failed: {gen_err}")
+                    raise api_err
 
         if not video_b64:
-            persist_job_update(job_id, {"status": "failed", "error": "Omni Flash did not return any video output"}, video_jobs)
+            await credits.refund_credits(user_obj, user_plan, tx_id, f"{engine_label} returned no video")
+            persist_job_update(job_id, {"status": "failed", "error": f"{engine_label} did not return any video output"}, video_jobs)
             return
 
         video_url = _save_video_bytes("studio_video", safe_b64decode(video_b64))
@@ -882,7 +948,7 @@ async def generate_omni_video_background(
             )
             final_w, final_h = get_video_dimensions(video_disk_path)
 
-        logger.info(f"Omni Flash video saved to {video_url} ({final_w}x{final_h}, target={res_clean})")
+        logger.info(f"{engine_label} video saved to {video_url} ({final_w}x{final_h}, target={res_clean})")
         persist_job_update(job_id, {
             "status": "success",
             "video_url": video_url,
@@ -893,7 +959,8 @@ async def generate_omni_video_background(
             "aspect_ratio": aspect_ratio,
             "duration": duration,
             "prompt": prompt,
-            "engine": "Omni Flash",
+            "engine": engine_label,
+            "model": model_used,
         }, video_jobs)
 
         # Automatically persist video generation with prompt & reference frames to library
@@ -911,7 +978,7 @@ async def generate_omni_video_background(
                     "media_url": video_url,
                     "aspect_ratio": aspect_ratio,
                     "model_params": {
-                        "model": "omni-flash",
+                        "model": model_used,
                         "resolution": res_clean,
                         "duration": duration,
                         "width": final_w,
@@ -924,17 +991,19 @@ async def generate_omni_video_background(
         except Exception as db_err:
             logger.warning(f"Failed to auto-save video creative to library: {db_err}")
     except Exception as e:
-        if "content_blocked" in str(e):
+        if isinstance(e, higgsfield_provider.HiggsfieldBlocked) or "content_blocked" in str(e):
             # Keep what was sent so the blocked wording can be found and fixed
-            logger.warning(f"Omni Flash blocked job {job_id} ({len(reference_image_paths)} refs). Prompt sent:\n{omni_prompt}")
+            await credits.refund_credits(user_obj, user_plan, tx_id, "Content blocked by safety filter")
+            logger.warning(f"Video job {job_id} blocked by the safety filter ({len(reference_image_paths)} refs). Prompt sent:\n{omni_prompt}")
             persist_job_update(job_id, {
                 "status": "failed",
-                "error": "Google's safety filter blocked this prompt, so no video was made. "
+                "error": "The safety filter blocked this prompt, so no video was made. "
                          "Reword the prompt and render again.",
                 "blocked_prompt": omni_prompt,
             }, video_jobs)
             return
-        logger.error(f"Omni Flash background generation failed: {e}", exc_info=True)
+        await credits.refund_credits(user_obj, user_plan, tx_id, str(e))
+        logger.error(f"Video background generation failed: {e}", exc_info=True)
         persist_job_update(job_id, {"status": "failed", "error": str(e), "prompt": prompt}, video_jobs)
 
 
@@ -1008,13 +1077,25 @@ async def studio_generate_video(
         else:
             res_clean = "720p"
 
-        from access import current_user
         cur_user = await current_user(request)
+        cur_plan = await current_plan(request)
         u_id = cur_user.get("id") if cur_user else ""
         u_email = cur_user.get("email") if cur_user else ""
+        clamped_dur = max(4, min(15, duration))
+        per_vid_cost = video_credits(res_clean, clamped_dur)
+
+        # Charge upfront for all prompts; refund individually if a background job fails
+        tx_ids = []
+        for _ in prompt_list:
+            tx_ids.append(
+                await credits.charge_credits(
+                    cur_user, cur_plan, "video_generation", per_vid_cost,
+                    model="higgsfield" if higgsfield_provider.enabled() and mode != "edit_video" else "omni-flash"
+                )
+            )
 
         job_ids = []
-        for text in prompt_list:
+        for idx, text in enumerate(prompt_list):
             job_id = f"job_studio_{uuid.uuid4().hex}"
             persist_job_update(job_id, {
                 "status": "processing",
@@ -1030,7 +1111,7 @@ async def studio_generate_video(
                 negative_prompt=negative_prompt,
                 aspect_ratio=aspect_ratio,
                 resolution=res_clean,
-                duration=max(4, min(15, duration)),
+                duration=clamped_dur,
                 reference_image_paths=saved_refs,
                 first_frame_path=first_path,
                 last_frame_path=last_path,
@@ -1039,6 +1120,9 @@ async def studio_generate_video(
                 user_id=u_id,
                 user_email=u_email,
                 folder_id=folder_id or "",
+                tx_id=tx_ids[idx],
+                user_obj=cur_user,
+                user_plan=cur_plan,
             ))
             _video_tasks.add(task)
             task.add_done_callback(_video_tasks.discard)

@@ -1,6 +1,7 @@
 fastapi~=0.139.0
 uvicorn~=0.49.0
 google-genai~=2.10.0
+higgsfield-client~=0.2.0
 python-multipart~=0.0.32
 requests~=2.34.2
 pydantic~=2.13.4

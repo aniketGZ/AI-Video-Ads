@@ -86,3 +86,72 @@ CREATE POLICY "Allow anon full access saved_creatives" ON public.saved_creatives
 DROP POLICY IF EXISTS "Allow anon full access projects" ON public.projects;
 CREATE POLICY "Allow anon full access projects" ON public.projects
     FOR ALL TO anon USING (true) WITH CHECK (true);
+
+-- 6. User profiles & credit balances
+CREATE TABLE IF NOT EXISTS public.user_profiles (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    display_name TEXT DEFAULT '',
+    company TEXT DEFAULT '',
+    brand_url TEXT DEFAULT '',
+    avatar_url TEXT DEFAULT '',
+    plan TEXT NOT NULL DEFAULT 'free',
+    credits_total INTEGER NOT NULL DEFAULT 300,
+    credits_used INTEGER NOT NULL DEFAULT 0,
+    credits_remaining INTEGER NOT NULL DEFAULT 300,
+    total_images INTEGER NOT NULL DEFAULT 0,
+    total_videos INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_profiles_email ON public.user_profiles(email);
+CREATE INDEX IF NOT EXISTS idx_user_profiles_plan ON public.user_profiles(plan);
+
+ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow service_role full access user_profiles" ON public.user_profiles;
+CREATE POLICY "Allow service_role full access user_profiles" ON public.user_profiles
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow authenticated full access user_profiles" ON public.user_profiles;
+CREATE POLICY "Allow authenticated full access user_profiles" ON public.user_profiles
+    FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow anon full access user_profiles" ON public.user_profiles;
+CREATE POLICY "Allow anon full access user_profiles" ON public.user_profiles
+    FOR ALL TO anon USING (true) WITH CHECK (true);
+
+-- 7. Credit transactions ledger
+CREATE TABLE IF NOT EXISTS public.credit_transactions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id TEXT NOT NULL,
+    user_email TEXT NOT NULL,
+    action TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'confirmed',
+    model TEXT DEFAULT '',
+    reference_id TEXT DEFAULT '',
+    notes TEXT DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_credit_tx_user ON public.credit_transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_credit_tx_email ON public.credit_transactions(user_email);
+CREATE INDEX IF NOT EXISTS idx_credit_tx_created ON public.credit_transactions(created_at DESC);
+
+ALTER TABLE public.credit_transactions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow service_role full access credit_transactions" ON public.credit_transactions;
+CREATE POLICY "Allow service_role full access credit_transactions" ON public.credit_transactions
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow authenticated full access credit_transactions" ON public.credit_transactions;
+CREATE POLICY "Allow authenticated full access credit_transactions" ON public.credit_transactions
+    FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow anon full access credit_transactions" ON public.credit_transactions;
+CREATE POLICY "Allow anon full access credit_transactions" ON public.credit_transactions
+    FOR ALL TO anon USING (true) WITH CHECK (true);

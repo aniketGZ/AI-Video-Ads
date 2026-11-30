@@ -60,7 +60,9 @@ class StaticCopy(BaseModel):
 
 class StaticBrief(BaseModel):
     id: str = Field(description="Unique brief ID, e.g. S01, S02")
-    persona: str = Field(description="Target persona ID or name (e.g. P1 or bullseye persona)")
+    persona: str = Field(description="Target persona name from BRAINSTORMED PERSONAS (e.g. 'PC Gamer & Builder')")
+    hobby_hook: str = Field(default="", description="Specific hobby, passion, or lifestyle moment from the persona mind-map")
+    meta_signal: str = Field(default="", description="Meta Advantage+ creative signal (e.g. 'Hobby & Passion Signal · Motivational Angle')")
     stage: str = Field(description="Awareness stage: unaware, problem_aware, solution_aware, product_aware, or most_aware")
     angle: str = Field(description="Strategic creative angle name, e.g. 'Morning Routine Rush'")
     framework: str = Field(description="One of: problem_solution, feature_callout, social_proof, us_vs_them, lifestyle_hero")
@@ -90,7 +92,9 @@ class VideoBeatBrief(BaseModel):
 
 class VideoBrief(BaseModel):
     id: str = Field(description="Unique brief ID, e.g. V01, V02")
-    persona: str = Field(description="Target persona ID or name")
+    persona: str = Field(description="Target persona name from BRAINSTORMED PERSONAS")
+    hobby_hook: str = Field(default="", description="Specific hobby, passion, or lifestyle moment from the persona mind-map")
+    meta_signal: str = Field(default="", description="Meta Advantage+ creative signal (e.g. 'Hobby & Passion Signal · Format & Pacing')")
     stage: str = Field(description="Awareness stage: unaware, problem_aware, solution_aware, product_aware, or most_aware")
     format: str = Field(description="One of: ugc, demo, motion_graphics")
     angle: str = Field(description="Creative angle name")
@@ -213,10 +217,34 @@ class CreativeStrategist:
             lines.append(f"  Core desire: {bs.get('core_desire')}")
             lines.append(f"  Casting: {bs.get('casting_description')}")
 
-        # Meta References (A3)
+        # Brainstormed USP Ad Groups, Hobbies & Meta Advantage+ Signals
+        brainstorm = brand_profile.get("brainstorm") or {}
+        if brainstorm and brainstorm.get("usp_groups"):
+            lines.append("\nBRAINSTORMED PERSONAS, HOBBIES & META ADVANTAGE+ SIGNALS (build distinct creatives AND copy across these):")
+            for g in (brainstorm.get("usp_groups") or [])[:6]:
+                lines.append(f"  USP [{g.get('usp_id')}] {g.get('usp_title')}: {g.get('core_promise')}")
+                for p in (g.get("personas") or [])[:6]:
+                    hobbies = ", ".join((p.get("hobbies") or [])[:10])
+                    sig = p.get("meta_signal") or {}
+                    lines.append(
+                        f"    - Persona {p.get('persona_name')} ({p.get('age_range')}, {p.get('occupation')}): "
+                        f"lifestyle={p.get('lifestyle', '')} | hobbies=[{hobbies}] | "
+                        f"pain={p.get('pain_point', '')} | trigger={p.get('buying_trigger', '')}"
+                    )
+                    lines.append(
+                        f"      Meta Signal: {sig.get('signal_category', '')} ({sig.get('diversification_lever', '')}) — {sig.get('algorithm_rationale', '')}"
+                    )
+                    for ang in (p.get("creative_angles") or [])[:4]:
+                        lines.append(
+                            f"      * Angle [{ang.get('angle_id', '')}]: headline=\"{ang.get('headline', '')}\" | "
+                            f"hook=\"{ang.get('hook_line', '')}\" | hobby_hook={ang.get('hobby_hook', '')} | "
+                            f"cta=\"{ang.get('cta', '')}\" | direction={ang.get('creative_direction', '')}"
+                        )
+
+        # Meta References (A3) - creative angles & hooks ONLY (never copy layouts)
         if meta_refs:
             signal = meta_refs.get("signal", "none")
-            lines.append(f"\nMETA AD REFS (Competitor Signal: {signal}):")
+            lines.append(f"\nMETA AD ANGLES (Competitor Signal: {signal} — use for angle/hook inspiration ONLY, never copy layouts):")
             for r in (meta_refs.get("image_refs") or [])[:8]:
                 lines.append(f"  [{r.get('id')}] {r.get('competitor')}: {r.get('angle')} | Hook: {r.get('hook')} | Days running: {r.get('days_running')}")
             for v in (meta_refs.get("video_refs") or [])[:6]:
@@ -231,14 +259,6 @@ class CreativeStrategist:
                 if ws:
                     lines.append(f"  White space to OWN: {', '.join(ws[:4])}")
 
-        # Pinterest Style Tokens (A4)
-        if style_tokens:
-            tokens = style_tokens.get("tokens", [])
-            if tokens:
-                lines.append("\nPINTEREST STYLE TOKENS:")
-                for t in tokens[:6]:
-                    lines.append(f"  [{t.get('id')}] {t.get('trend_tag')}: {t.get('composition')} | Light: {t.get('lighting')}")
-
         # Brand Memory (Rejections & Preferences)
         if brand_memory:
             rejections = brand_memory.get("rejections", [])
@@ -246,25 +266,6 @@ class CreativeStrategist:
                 lines.append("\nBRAND MEMORY (Previously rejected - NEVER repeat):")
                 for r in rejections[-5:]:
                     lines.append(f"  - Avoid: {r.get('reason')} ({r.get('angle', '')})")
-
-        # Creative Library Preset from Pinterest design reference atlas
-        preset_id = brand_profile.get("selected_preset_id") or (brand_profile.get("detected_preset") or {}).get("id")
-        preset = None
-        try:
-            from creative_library_presets import get_preset_by_id, detect_best_preset_for_brand
-            if preset_id:
-                preset = get_preset_by_id(preset_id)
-            if not preset:
-                preset = detect_best_preset_for_brand(category, brand_profile.get("business_type", ""), product_name, brand_name)
-        except Exception:
-            preset = None
-
-        if preset:
-            lines.append(f"\nCREATIVE LIBRARY DESIGN PRESET ({preset['name']}):")
-            lines.append(f"  Movement: {preset['movement']}")
-            lines.append(f"  Design Aesthetic: {preset['summary']}")
-            lines.append(f"  Art Direction Focus: {preset['layout']['composition']}")
-            lines.append(f"  Inspiration: {preset['inspiration_source']}")
 
         return "\n".join(lines)
 
@@ -287,18 +288,23 @@ class CreativeStrategist:
             f"- Target awareness stage: '{awareness_stage}'\n"
             f"- Market: {market}\n"
             "- Spread across different frameworks: problem_solution, feature_callout, social_proof, us_vs_them, lifestyle_hero.\n"
-            "- Concept source: cite Meta refs (e.g. R1, R2), Pinterest tokens, or patterns if available.\n"
+            "- MANDATORY MIND-MAP & SIGNAL ROUTING: When BRAINSTORMED PERSONAS, HOBBIES & META ADVANTAGE+ SIGNALS are present above, "
+            "you MUST distribute these briefs across those different brainstormed personas, USP groups, and hobbies. "
+            "Set each brief's `persona`, `hobby_hook`, and `meta_signal` directly from the mind-map, and build the `angle`, `image_headline`, `meta_headline`, `primary_text`, and `scene_direction` around that persona's specific hobby/lifestyle and Meta signal.\n"
+            "- COPY MUST SPEAK TO THE HOBBY & META SIGNAL (CRITICAL): Never write generic product-only copy that could apply to anyone. "
+            "Every static ad's `image_headline`, `meta_headline`, and `primary_text` MUST explicitly tap into that persona's specific hobby, passion, or life-moment (`hobby_hook`) and Meta Advantage+ signal (`meta_signal`), connecting it to the brand's USP. "
+            "(For example: for a PC Gamer persona -> headline 'Build Your Dream Rig', primary_text 'Don\\'t wait months to upgrade your GPU—unlock an instant credit line in minutes.'; for a Musician -> headline 'Own That Guitar Today', primary_text 'Don\\'t put your passion on hold—get instant funds for your studio gear.')\n"
+            "- Concept source: cite Meta angle refs (e.g. R1, R2) for angle inspiration ONLY (never copy competitor layouts).\n"
             "- Proof IDs: every claim in copy MUST reference an ID from the PROOF BANK (e.g. ['P1']). If no claim made, use empty list [].\n"
             "- Copy constraints:\n"
-            "  * image_headline: <= 6 words, punchy, in brand voice. No fluff.\n"
+            "  * image_headline: <= 5 words, punchy, in brand voice. No fluff.\n"
             "  * cta: <= 3 words (e.g. 'Shop Now', 'Claim Yours').\n"
             "  * primary_text: 1-3 short punchy sentences.\n"
             "  * meta_headline: <= 40 characters.\n"
             "  * NEVER use words from the avoid_words list.\n"
             "  * Never invent statistics, awards, or medical claims.\n"
-            "- In scene_direction, incorporate the aesthetic direction of the active CREATIVE LIBRARY DESIGN PRESET (e.g. modern SaaS bento grid, rounded UI feature cards, dark iridescent blooms) rather than generic stock photography.\n"
-            "- CRITICAL CASTING & PROMPT RULE: In scene_direction, NEVER use proper personal names (e.g. do NOT use 'Ananya', 'Sarah', etc.). Always describe talent anonymously using demographic and situational descriptors (e.g. 'A 24-year-old South Asian woman in smart-casual office wear', 'A young commuter'). NEVER request, imply, or describe celebrity likeness, famous actors, or glamorous influencers. Keep talent looking like relatable everyday real customers with natural skin texture.\n"
-            "- PERSONA DIVERSITY: Do not assign the exact same persona name to every single brief. Vary the persona name and customer sub-segment (e.g., college commuter, corporate professional, outdoor traveler, young parent, weekend athlete) across angles and awareness stages to represent real audience segments.\n"
+            "- In scene_direction, ground the visual in the persona's real hobby/lifestyle environment with tactile physical details and generous negative space.\n"
+            "- CRITICAL CASTING & PROMPT RULE: In scene_direction, NEVER use proper personal names (e.g. do NOT use 'Ananya', 'Sarah', etc.). Always describe talent anonymously using demographic and situational descriptors (e.g. 'A 24-year-old South Asian woman in smart-casual office wear', 'A young commuter'). NEVER request, imply, or describe celebrity likeness or famous actors. Keep talent looking photogenic, well-groomed, and camera-ready with clear, smooth, healthy blemish-free skin.\n"
         )
 
         response = await asyncio.to_thread(
@@ -348,8 +354,10 @@ class CreativeStrategist:
             "  * NEVER use avoid_words.\n"
             "  * NO HEX CODES: Never use hex color codes (e.g. #FF5252, #FFFFFF) or color hashes in copy, on-screen text, or beats. Use natural descriptive color words instead.\n"
             "- STRICT DEVICE & SCREEN ORIENTATION RULES (CRITICAL - NO INVERTED SCREENS): When laptops, computer monitors, tablets, or smartphones appear, they MUST ALWAYS be described in their natural, upright, physically correct orientation. Laptops MUST ALWAYS sit flat on a desk/table with the keyboard at the bottom and screen open upright. NEVER describe talent 'flipping the laptop around', 'turning the laptop backward', 'holding a laptop in the air', or 'rotating a device upside down'. For demonstrating software, apps, or dashboards, describe clean over-the-shoulder views, direct desktop screencasts, or talent looking directly at the upright display on the desk. Smartphones MUST be held vertically upright with front cameras at the top. On-screen UI, dashboards, and charts must always be oriented right-side up, never inverted, upside-down, or mirrored.\n"
-            "- CRITICAL CASTING & PROMPT RULE: In beats (the visual field) and copy, NEVER use proper character names (e.g. do NOT write 'Ananya steps off...', 'Sarah in the office...'). Always describe people anonymously (e.g. 'A 25-year-old woman in casual office wear', 'A young commuter'). NEVER request, imply, or describe celebrity likeness, famous actors, or glamorous influencers. Keep talent relatable with natural unretouched skin.\n"
-            "- PERSONA DIVERSITY: Vary persona names and sub-segments across briefs to match the angle and awareness stage.\n"
+            "- CRITICAL CASTING & PROMPT RULE: In beats (the visual field) and copy, NEVER use proper character names (e.g. do NOT write 'Ananya steps off...', 'Sarah in the office...'). Always describe people anonymously (e.g. 'A 25-year-old woman in casual office wear', 'A young commuter'). NEVER request, imply, or describe celebrity likeness or famous actors. Keep talent photogenic, well-groomed, and camera-ready with clear, healthy blemish-free skin.\n"
+            "- MANDATORY MIND-MAP & SIGNAL ROUTING: When BRAINSTORMED PERSONAS, HOBBIES & META ADVANTAGE+ SIGNALS are present above, "
+            "assign each VideoBrief to a distinct persona, `hobby_hook`, and `meta_signal` from the mind-map, and tailor the `hook_line`, `voiceover`, `on_screen_text`, `meta_headline`, `primary_text`, and visual beats around that persona's hobby/lifestyle and Meta signal.\n"
+            "- COPY MUST SPEAK TO THE HOBBY & META SIGNAL (CRITICAL): Never write generic voiceovers or hooks. The `hook_line` (first 2-3s), `voiceover`, `on_screen_text`, `meta_headline`, and `primary_text` MUST directly address the persona's specific hobby, passion, or buying trigger from the mind-map and bridge it to the brand's USP.\n"
         )
 
         response = await asyncio.to_thread(

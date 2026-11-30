@@ -110,6 +110,48 @@ def init_db():
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_projects_email ON projects(user_email)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_projects_created ON projects(created_at DESC)")
 
+        # 3. user_profiles table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                id TEXT PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                display_name TEXT DEFAULT '',
+                company TEXT DEFAULT '',
+                brand_url TEXT DEFAULT '',
+                avatar_url TEXT DEFAULT '',
+                plan TEXT NOT NULL DEFAULT 'free',
+                credits_total INTEGER NOT NULL DEFAULT 300,
+                credits_used INTEGER NOT NULL DEFAULT 0,
+                credits_remaining INTEGER NOT NULL DEFAULT 300,
+                total_images INTEGER NOT NULL DEFAULT 0,
+                total_videos INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_profiles_email ON user_profiles(email)")
+
+        # 4. credit_transactions ledger table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS credit_transactions (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                user_email TEXT NOT NULL,
+                action TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                balance_after INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'confirmed',
+                model TEXT DEFAULT '',
+                reference_id TEXT DEFAULT '',
+                notes TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_credit_tx_user ON credit_transactions(user_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_credit_tx_email ON credit_transactions(user_email)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_credit_tx_created ON credit_transactions(created_at DESC)")
+
         conn.commit()
 
 

@@ -8,7 +8,7 @@ Evaluates 8 core dimensions on a 1-5 scale:
 3. brand_fit: Palette hexes, type style, visual mood and voice rules applied; no avoid_words
 4. persona_stage_fit: Hook matches the awareness stage; casting and setting match the persona
 5. hook_strength: First frame / first second is specific and scroll-stopping, not generic
-6. trend_fit: Uses at least one Pinterest token or a high-seen_count pattern
+6. trend_fit: Uses modern editorial composition, native platform hooks, or competitor creative directions
 7. distinctness: Not a near-duplicate of another prompt in this campaign
 8. executability: Text <=6 words in image; VO fits the duration; model syntax correct
 
@@ -119,6 +119,27 @@ class CreativeDirector:
             lines.append(f"  Trigger: {bs.get('trigger_moment')}")
             lines.append(f"  Pain: {bs.get('core_pain')}")
 
+        # Brainstormed Personas, Hobbies & Meta Advantage+ Signals
+        brainstorm = brand_profile.get("brainstorm") or {}
+        usp_groups = brainstorm.get("usp_groups") if isinstance(brainstorm, dict) else None
+        if usp_groups:
+            lines.append("\nBRAINSTORMED PERSONAS & META ADVANTAGE+ SIGNALS (valid persona targets):")
+            for grp in usp_groups:
+                if not isinstance(grp, dict):
+                    continue
+                for p in grp.get("personas") or []:
+                    if not isinstance(p, dict):
+                        continue
+                    hobbies = ", ".join(p.get("hobbies") or [])
+                    sig = p.get("meta_signal") or {}
+                    sig_str = f"{sig.get('signal_category', '')} ({sig.get('diversification_lever', '')})" if isinstance(sig, dict) else str(sig)
+                    angles = p.get("creative_angles") or []
+                    hooks = "; ".join(a.get("hobby_hook", "") for a in angles[:4] if isinstance(a, dict) and a.get("hobby_hook"))
+                    lines.append(
+                        f"  - {p.get('persona_name', 'Persona')} ({grp.get('usp_title', '')}): "
+                        f"hobbies=[{hobbies}] | signal={sig_str} | hobby_hooks=[{hooks}]"
+                    )
+
         # Brand Memory
         if brand_memory:
             rejections = brand_memory.get("rejections", [])
@@ -144,7 +165,7 @@ class CreativeDirector:
             "1. product_fidelity: Product lock accurately cited; packaging/colors faithful; no hallucinated variants.\n"
             "2. url_grounding: All claims cite verified proof IDs; no fabricated percentages, awards or promises.\n"
             "3. brand_fit: Matches palette, tone and mood; ZERO avoid_words.\n"
-            "4. persona_stage_fit: Angle matches awareness stage; casting/setting fits persona.\n"
+            "4. persona_stage_fit: Angle, visual scene, AND ad copy (headline, primary_text, hook_line, voiceover) match the awareness stage AND explicitly speak to the assigned persona's hobby_hook and meta_signal (penalize generic copy that ignores the hobby/signal).\n"
             "5. hook_strength: First frame/second is thumb-stopping, specific, not a generic floating bottle.\n"
             "6. trend_fit: Modern composition or format (split-screen, macro texture, UGC, kinetic type).\n"
             "7. distinctness: Unique hook and angle, not a duplicate of others in the batch.\n"

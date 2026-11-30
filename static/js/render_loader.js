@@ -1,4 +1,4 @@
-// Render loader: a pixel matrix in the ad's aspect ratio, coloured by the spectrum, with a ripple that loops
+// Render loader: a pixel matrix in the ad's aspect ratio, coloured by the aurora (violet, magenta, cyan), with a ripple that loops
 // outwards from the centre. The ripple is pure CSS (each pixel's delay is its distance from the centre), so it
 // stays smooth while the page is busy. When the output lands, revealRendered() turns the same pixels into a
 // mosaic of the real image or video, centre first, and then sharpens each tile into the full picture.
@@ -6,8 +6,8 @@
   const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 
-  // The spectrum left to right, a touch of the next hue further down, so the matrix reads as one gradient
-  const STOPS = [[0, [20, 83, 250]], [0.3, [27, 174, 254]], [0.52, [190, 198, 250]], [0.78, [245, 84, 74]], [1, [253, 176, 134]]];
+  // The aurora left to right, a touch of the next hue further down, so the matrix reads as one gradient
+  const STOPS = [[0, [124, 58, 237]], [0.5, [219, 39, 119]], [1, [34, 211, 238]]];
   function spectrumAt(k) {
     const x = Math.min(1, Math.max(0, k));
     let i = 1;

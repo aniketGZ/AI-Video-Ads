@@ -10,7 +10,9 @@
     const cta = document.getElementById("run_cta");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     list.querySelectorAll(".run-item").forEach((btn) => btn.addEventListener("click", () => {
-      list.querySelectorAll(".run-item").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      list.querySelectorAll(".run-item").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
       const d = btn.dataset;
       const title = btn.querySelector("b").textContent;
       frame.classList.toggle("is-tall", d.kind === "video");
@@ -20,6 +22,22 @@
       meta.textContent = d.meta;
       cta.textContent = d.cta;
     }));
+  }
+
+  // ------------------------------------------------------------ the fan leans toward the pointer
+  const fan = document.getElementById("fan");
+  if (fan && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let raf = 0;
+    window.addEventListener("pointermove", (e) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const x = e.clientX / window.innerWidth - 0.5;
+        const y = e.clientY / window.innerHeight - 0.5;
+        fan.style.setProperty("--mx", x.toFixed(3));
+        fan.style.setProperty("--my", y.toFixed(3));
+      });
+    }, { passive: true });
   }
 
   // ------------------------------------------------------------ how a run works: one stage open

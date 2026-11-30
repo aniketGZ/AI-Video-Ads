@@ -9,6 +9,16 @@ Gemini costs behind each number:
   Nano Banana 2.1 (gemini-nano-banana-2.1):  1K $0.0336, 2K $0.0504, 4K $0.113 per image
   Nano Banana Pro (gemini-3-pro-image):      1K/2K $0.134, 4K $0.24 per image
   Omni 1.2 Flash video (gemini-omni-1.2-flash): 720p ~$0.07/s, 1080p $0.104/s, 4K $0.209/s
+
+Higgsfield costs (used instead when HF_KEY is set; see higgsfield_provider.py). From the
+Higgsfield estimate API, checked 2026-11-30:
+  Kling O3 video (image-reference, first-last-frame), with audio: 720p $0.0911/s, 1080p $0.1075/s
+    (audio off $0.0683 / $0.0860). 4K mode has no published rate yet.
+  Seedance 2.0 (opt-in only): 720p $0.1735/s, 1080p $0.4293/s, 4K $0.8907/s. Raise
+    VIDEO_CREDITS_PER_SECOND about 4x before switching to it.
+  Marketing Studio Image 2.5 Flare: billed by tokens ($30 per 1M image-output tokens). Public
+    examples: ~$0.016 at 1K, ~$0.022 at 2K on low quality; high quality and reference images
+    cost more. Check real per-image spend in the Higgsfield dashboard and adjust IMAGE_CREDITS.
   gemini-3.6-flash text: $1.50 in / $7.50 out per 1M tokens from 2027-01-01 (half that until then),
                          Google Search grounding $14 per 1,000 after 5,000 free a month
 Text steps are estimates (few traces logged so far). Check them against real usage once
@@ -29,7 +39,7 @@ IMAGE_CREDITS = {
 
 VIDEO_CREDITS_PER_SECOND = {
     # Omni Flash resolution -> credits per second of video (videos are 4-15 s)
-    "720p": 30,
+    "720p": 36,  # Kling O3 720p with audio is $0.0911/s
     "1080p": 45,
     "4k": 85,
 }

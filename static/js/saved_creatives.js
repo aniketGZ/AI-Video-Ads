@@ -1138,8 +1138,9 @@
       $("prof_credits_remaining").innerHTML = `${credits.remaining} <span class="metric-sub">/ ${credits.total}</span>`;
     if ($("prof_credits_bar")) $("prof_credits_bar").style.width = `${pct}%`;
 
-    if ($("dropdown_credits_num")) $("dropdown_credits_num").textContent = `${credits.remaining} / ${credits.total}`;
+    if ($("dropdown_credits_num")) $("dropdown_credits_num").textContent = `${credits.remaining.toLocaleString()} / ${credits.total.toLocaleString()}`;
     if ($("dropdown_credits_bar")) $("dropdown_credits_bar").style.width = `${pct}%`;
+    if ($("topbar_credits_text")) $("topbar_credits_text").textContent = `${credits.remaining.toLocaleString()} credits`;
 
     // Metrics
     if ($("prof_stat_total")) $("prof_stat_total").textContent = stats.total_creatives || 0;
@@ -1150,8 +1151,43 @@
     // Settings form inputs
     if ($("prof_input_name")) $("prof_input_name").value = user.name || "";
     if ($("prof_input_email")) $("prof_input_email").value = email;
+    if ($("prof_input_company")) $("prof_input_company").value = user.company || "";
+    if ($("prof_input_brand_url")) $("prof_input_brand_url").value = user.brand_url || "";
 
+    renderCreditHistory(data.transactions || []);
     renderProfileProjectList();
+  }
+
+  function renderCreditHistory(transactions) {
+    const box = $("prof_credit_history");
+    if (!box) return;
+    if (!transactions.length) {
+      box.innerHTML = `<div class="muted small" style="padding:10px 0;">No credit transactions recorded yet.</div>`;
+      return;
+    }
+    box.innerHTML = transactions
+      .slice(0, 15)
+      .map((tx) => {
+        const amt = Number(tx.amount || 0);
+        const sign = amt >= 0 ? `+${amt}` : `${amt}`;
+        const color = amt >= 0 ? "var(--accent-bright, #4ade80)" : "var(--ink-2)";
+        const label = (tx.action || "usage").replace(/_/g, " ");
+        const when = formatRelativeTime(tx.created_at);
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:1px solid var(--rule);font-size:12px;">
+            <div>
+              <span style="text-transform:capitalize;font-weight:500;">${esc(label)}</span>
+              ${tx.model ? `<span class="muted"> · ${esc(tx.model)}</span>` : ""}
+              ${when ? `<span class="muted"> · ${esc(when)}</span>` : ""}
+            </div>
+            <div style="font-variant-numeric:tabular-nums;">
+              <span style="color:${color};font-weight:600;">${esc(sign)}</span>
+              <span class="muted"> (bal ${Number(tx.balance_after || 0).toLocaleString()})</span>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
   }
 
   function closeProfileModal() {
@@ -1520,15 +1556,110 @@
         if (typeof window.showView === "function") window.showView("library", { push: true });
       });
 
-    // Profile Settings Form Save Name
+    // Profile Settings Form Save (persists to database & Supabase)
     if ($("prof_settings_form")) {
-      $("prof_settings_form").addEventListener("submit", (e) => {
+      $("prof_settings_form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const newName = $("prof_input_name")?.value.trim();
-        if (newName) {
-          if ($("prof_display_name")) $("prof_display_name").textContent = newName;
-          if ($("dropdown_user_email")) $("dropdown_user_email").textContent = newName;
-          if (typeof notify === "function") notify("Display name updated!", "success");
+        const newName = $("prof_input_name")?.value.trim() || "";
+        const company = $("prof_input_company")?.value.trim() || "";
+        const brandUrl = $("prof_input_brand_url")?.value.trim() || "";
+        const btn = $("btn_save_profile_settings");
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch("/api/user/profile", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: newName, company, brand_url: brandUrl }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || "Could not save profile");
+          }
+          const data = await res.json();
+          const savedName = data.user?.name || newName;
+          if (savedName) {
+            if ($("prof_display_name")) $("prof_display_name").textContent = savedName;
+            if ($("user_pill_label")) $("user_pill_label").textContent = savedName;
+          }
+          if (typeof notify === "function") notify("Profile saved to database!", "success");
+        } catch (err) {
+          if (typeof notify === "function") notify(err.message || "Failed to save profile", "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
+
+    // Topbar credits pill opens profile & credit ledger
+    if ($("topbar_credits_pill")) {
+      $("topbar_credits_pill").addEventListener("click", openProfileModal);
+    }
+
+    // Templates -> Studio & Creative Editor handoff flows
+    function sendTemplateToImageStudio(useResult) {
+      const tplId = $("rec_template_id")?.value;
+      const tpl = exploreTemplates.find((t) => String(t.id) === String(tplId));
+      const imgSrc = useResult
+        ? ($("rec_result_img")?.src || tpl?.image_url || "")
+        : (tpl?.image_url || "");
+      const promptText = useResult
+        ? ($("rec_result_prompt")?.textContent?.trim() || $("rec_user_edit")?.value.trim() || "")
+        : ($("rec_user_edit")?.value.trim() || tpl?.description || tpl?.title || "");
+      closeRecreateModal();
+      if (typeof window.showView === "function") window.showView("image", { push: true });
+      setTimeout(() => {
+        const ta = $("img_prompt");
+        if (ta && promptText) {
+          ta.value = promptText;
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+          ta.focus();
+        }
+        const ratioBtn = document.querySelector(`#img_aspect [data-ratio="${recreateAspect}"]`);
+        if (ratioBtn) ratioBtn.click();
+        if (imgSrc && typeof window.setImageRefUrl === "function") {
+          window.setImageRefUrl(imgSrc);
+        }
+        if (typeof notify === "function") notify("Template loaded into Image Studio!", "success");
+      }, 80);
+    }
+
+    function sendTemplateToVideoStudio(useResult) {
+      const tplId = $("rec_template_id")?.value;
+      const tpl = exploreTemplates.find((t) => String(t.id) === String(tplId));
+      const imgSrc = useResult
+        ? ($("rec_result_img")?.src || tpl?.image_url || "")
+        : (tpl?.image_url || "");
+      const motionPrompt = `Cinematic commercial motion ad: subtle camera push-in and dynamic lighting around ${$("rec_product_name")?.value.trim() || tpl?.title || "the hero product"}. ${$("rec_user_edit")?.value.trim() || ""}`.trim();
+      closeRecreateModal();
+      if (typeof window.showView === "function") window.showView("video", { push: true });
+      setTimeout(() => {
+        const ta = $("vid_prompt");
+        if (ta) {
+          ta.value = motionPrompt;
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+          ta.focus();
+        }
+        const vidRatio = recreateAspect === "16:9" ? "16:9" : recreateAspect === "1:1" ? "1:1" : "9:16";
+        const ratioBtn = document.querySelector(`#vid_aspect [data-ratio="${vidRatio}"]`);
+        if (ratioBtn) ratioBtn.click();
+        if (imgSrc && typeof window.setVideoStartFrameUrl === "function") {
+          window.setVideoStartFrameUrl(imgSrc);
+        }
+        if (typeof notify === "function") notify("Template loaded into Video Studio!", "success");
+      }, 80);
+    }
+
+    if ($("tpl_to_image_studio")) $("tpl_to_image_studio").addEventListener("click", () => sendTemplateToImageStudio(false));
+    if ($("tpl_to_video_studio")) $("tpl_to_video_studio").addEventListener("click", () => sendTemplateToVideoStudio(false));
+    if ($("rec_btn_studio")) $("rec_btn_studio").addEventListener("click", () => sendTemplateToImageStudio(true));
+    if ($("rec_btn_to_video")) $("rec_btn_to_video").addEventListener("click", () => sendTemplateToVideoStudio(true));
+    if ($("rec_btn_to_editor")) {
+      $("rec_btn_to_editor").addEventListener("click", () => {
+        const resImg = $("rec_result_img")?.src;
+        if (!resImg) return;
+        closeRecreateModal();
+        if (typeof window.openCreativeEditor === "function") {
+          window.openCreativeEditor({ url: resImg, tab: "inpaint" });
         }
       });
     }
@@ -1631,6 +1762,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     setupLibraryEvents();
     loadProjects();
+    if (typeof window.refreshUserProfile === "function") window.refreshUserProfile();
     // A shared link (?template=, ?cat=, ?ind=) opens the library on it; core.js reads the hash
     // after this, so point it at the library too.
     if (/[?&](template|cat|ind|q)=/.test(location.search) && location.hash !== "#library") {
@@ -1648,4 +1780,15 @@
   window.loadProjects = loadProjects;
   window.loadExploreTemplates = loadExploreTemplates;
   window.setLibraryViewMode = setViewMode;
+  window.refreshUserProfile = () => {
+    fetch("/api/user/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) {
+          userProfile = data;
+          populateProfileUI(data);
+        }
+      })
+      .catch(() => {});
+  };
 })();

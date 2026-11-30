@@ -6,18 +6,16 @@
   <title>Campaign builder · Ad Studio</title>
   <meta name="description" content="Paste one brand link. The campaign builder reads your site, studies competitors' live Meta ads, writes the angles and renders 4:5 image ads and 9:16 video ads.">
   <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300&family=Stack+Sans+Text:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/system.css?v=3.0.0">
-  <link rel="stylesheet" href="/static/css/site.css?v=4.0.0">
+  <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/system.css?v=cs1796037073">
+  <link rel="stylesheet" href="/static/css/site.css?v=cs1796037073">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body class="site">
 
   <header class="bar" id="bar">
     <a href="/" class="logo" aria-label="Ad Studio home">
-      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="12.5" width="8" height="10" rx="2"/></svg>
+      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="10.5" width="8" height="12" rx="2"/></svg>
       <span>Ad Studio</span>
     </a>
     <nav class="bar-links" aria-label="Main">
@@ -35,7 +33,6 @@
     <!-- ============================================================ title -->
     <section class="board page-title" aria-labelledby="top_h">
       <div class="tile title-main">
-        <div class="spectrum" data-spectrum="horizon" data-cell="18" aria-hidden="true"></div>
         <h1 id="top_h" class="t-display">One link in, a campaign out</h1>
         <div class="title-frames" aria-hidden="true">
           <img src="/static/demo/woodland/ad_s01.jpg" width="928" height="1152" alt="">
@@ -63,14 +60,14 @@
     <section class="joined" aria-labelledby="steps_h">
       <h2 id="steps_h" class="sr-only">What happens to your link</h2>
       <div class="board step-board">
-        <article class="tile step-tile rv" style="background: var(--accent-1)">
+        <article class="tile step-tile rv">
           <div class="step-text"><h3>Read the brand</h3><p>It reads your product page, about page and catalogue for the palette, type, voice and offers. Every claim in an ad traces back to your own site.</p></div>
           <div class="step-proof">
             <div class="swatch-row"><span style="background:#0F522E;color:#fff">#0F522E</span><span style="background:#D4A359;color:#0a0a0a">#D4A359</span><span style="background:#F4F6F4;color:#0a0a0a">#F4F6F4</span><span style="background:#1A251E;color:#fff">#1A251E</span></div>
             <dl class="kv-board"><dt>Voice</dt><dd>Adventurous, direct, practical</dd><dt>Left out</dt><dd>Hype words and claims it can't prove</dd><dt>Offers</dt><dd>5% and 10% off the first order</dd></dl>
           </div>
         </article>
-        <article class="tile step-tile rv" style="background: var(--accent-2)">
+        <article class="tile step-tile rv">
           <div class="step-text"><h3>Study the competition</h3><p>It surveys the Meta Ad Library for your competitors and keeps the 50 ads that have run longest: the layouts, hooks and offers that are still paying for themselves.</p></div>
           <div class="step-proof">
             <ul class="angle-list">
@@ -82,7 +79,7 @@
             <p class="proof-note">Patterns kept from the 50 competitor ads that ran longest, then written in Woodland's own voice.</p>
           </div>
         </article>
-        <article class="tile step-tile rv" style="background: var(--accent-3)">
+        <article class="tile tile-paper step-tile rv">
           <div class="step-text"><h3>Write the angles</h3><p>Each ad is written for one buyer and one reason to buy: the picture brief, the headline on the image, the caption and the button.</p></div>
           <div class="step-proof frames-3">
             <img src="/static/demo/woodland/ad_s06.jpg" width="928" height="1152" alt="Woodland ad: Stop Hiking in Wet Sneakers" loading="lazy">
@@ -120,8 +117,8 @@
 
     <!-- ============================================================ the close -->
     <section class="wrap" aria-labelledby="cta_h">
-      <div class="close rv">
-        <div class="spectrum" data-spectrum="valley" aria-hidden="true"></div>
+      <div class="close has-aurora rv">
+        <div class="aurora" aria-hidden="true"><i></i></div><div class="grain" aria-hidden="true"></div>
         <h2 id="cta_h" class="t-head">Build yours next</h2>
         <p>Paste your link and it waits in the Campaign tab. The builder is on Pro, $49 a month, and Studio, $149 a month.</p>
         <form class="link-form js-link-form" action="/app" novalidate>
@@ -146,12 +143,10 @@
       <div class="foot-contact"><p style="margin:0">Ad Studio turns one brand link into a researched set of image and video ads for Meta and TikTok.</p></div>
     </div>
     <div class="foot-last">
-      <a href="/" class="logo"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="12.5" width="8" height="10" rx="2"/></svg><span>Ad Studio</span></a>
+      <a href="/" class="logo"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="10.5" width="8" height="12" rx="2"/></svg><span>Ad Studio</span></a>
       <span>&copy; 2026 Ad Studio</span>
     </div>
   </footer>
-
-  <script src="/static/js/spectrum.js?v=1.0.0"></script>
   <script src="/static/js/site.js?v=2.0.0"></script>
   <script src="/static/landing/landing.js?v=2.0.0"></script>
   <script>

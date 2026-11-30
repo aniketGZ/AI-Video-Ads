@@ -17,8 +17,10 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from google.genai import types
 
-from access import current_user
+from access import current_user, current_plan
+import credits
 import database
+from pricing import image_credits
 from media_utils import GENERATED_DIR, save_generated_media
 
 logger = logging.getLogger(__name__)
@@ -257,6 +259,7 @@ async def recreate_template_visual(
     folder_id: Optional[str] = Form(None),
     x_api_key: Optional[str] = Header(None),
     user: Optional[Dict[str, Any]] = Depends(current_user),
+    plan: str = Depends(current_plan),
 ):
     """
     Recreate a Pinterest ad template with custom prompt and/or uploaded product & branding.
@@ -495,11 +498,19 @@ async def recreate_template_visual(
     if res_clean not in ["1K", "2K", "4K"]:
         res_clean = "2K"
 
-    image_bytes = await asyncio.to_thread(
-        generate_gemini_image, client, render_contents, aspect_ratio, "nano-banana-2.1", res_clean
+    credit_cost = image_credits("nano-banana-2.1", res_clean, 1)
+    tx_id = await credits.charge_credits(
+        user, plan, "template_recreate", credit_cost, model="nano-banana-2.1", reference_id=template_id
     )
-    if not image_bytes:
-        raise HTTPException(status_code=502, detail="Nano Banana 2.1 did not return an image. Please try again.")
+    try:
+        image_bytes = await asyncio.to_thread(
+            generate_gemini_image, client, render_contents, aspect_ratio, "nano-banana-2.1", res_clean
+        )
+        if not image_bytes:
+            raise HTTPException(status_code=502, detail="Nano Banana 2.1 did not return an image. Please try again.")
+    except Exception as gen_err:
+        await credits.refund_credits(user, plan, tx_id, str(gen_err))
+        raise
 
     out_filename = f"ad_recreate_{uuid.uuid4().hex}.png"
     out_url = save_generated_media(out_filename, image_bytes, "image/png")

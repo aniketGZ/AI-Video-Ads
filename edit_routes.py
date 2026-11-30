@@ -17,6 +17,10 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, File, Form, Header, HTTPException, Request, UploadFile
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
+from access import current_plan, current_user
+import credits
+from pricing import image_credits
+
 from media_utils import (
     require_gemini_client as require_client,
     resolve_generated_path,
@@ -212,6 +216,7 @@ def _seamless_inpaint_composite(
 
 @router.post("/inpaint")
 async def inpaint_creative(
+    request: Request,
     image_url: Optional[str] = Form(None),
     image_file: Optional[UploadFile] = File(None),
     mask_data: str = Form(...),
@@ -245,6 +250,12 @@ async def inpaint_creative(
     # 3. Model resolution
     chosen_meta = image_model(model)
     model_id = chosen_meta["id"]
+
+    cur_user = await current_user(request)
+    cur_plan = await current_plan(request)
+    tx_id = await credits.charge_credits(
+        cur_user, cur_plan, "inpaint", image_credits(chosen_meta["key"], "1K", 1), model=chosen_meta["key"]
+    )
 
     # 4. Multimodal inpainting instructions for Gemini
     inpaint_directive = (
@@ -331,15 +342,18 @@ async def inpaint_creative(
             "action": "inpaint",
             "prompt": clean_prompt,
         }
-    except HTTPException:
+    except HTTPException as he:
+        await credits.refund_credits(cur_user, cur_plan, tx_id, str(he.detail))
         raise
     except Exception as e:
+        await credits.refund_credits(cur_user, cur_plan, tx_id, str(e))
         logger.error(f"Inpainting generation failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Inpainting failed: {e}")
 
 
 @router.post("/remove-bg")
 async def remove_background(
+    request: Request,
     image_url: Optional[str] = Form(None),
     image_file: Optional[UploadFile] = File(None),
     background_style: str = Form("transparent"),
@@ -364,6 +378,12 @@ async def remove_background(
 
     chosen_meta = image_model(model)
     model_id = chosen_meta["id"]
+
+    cur_user = await current_user(request)
+    cur_plan = await current_plan(request)
+    tx_id = await credits.charge_credits(
+        cur_user, cur_plan, "remove_bg", image_credits(chosen_meta["key"], "1K", 1), model=chosen_meta["key"]
+    )
 
     style_clean = (background_style or "transparent").strip().lower()
 
@@ -454,8 +474,10 @@ async def remove_background(
             "action": "remove_background",
             "style": style_clean,
         }
-    except HTTPException:
+    except HTTPException as he:
+        await credits.refund_credits(cur_user, cur_plan, tx_id, str(he.detail))
         raise
     except Exception as e:
+        await credits.refund_credits(cur_user, cur_plan, tx_id, str(e))
         logger.error(f"Background removal failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Background removal failed: {e}")

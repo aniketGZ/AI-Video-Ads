@@ -210,6 +210,33 @@
     $("img_history").removeAttribute("data-loading");
   }
 
+  // ------------------------------------------------------------ templates-to-studio handoff helpers
+  window.setImageRefUrl = async (url) => {
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const file = new File([blob], "template_reference.jpg", { type: blob.type || "image/jpeg" });
+      if (typeof imgRefs?.clear === "function") imgRefs.clear();
+      imgRefs.add([file]);
+    } catch (_) {}
+  };
+
+  window.setVideoStartFrameUrl = async (url) => {
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const file = new File([blob], "start_frame.jpg", { type: blob.type || "image/jpeg" });
+      const modeBtn = document.querySelector('#vid_mode [data-mode="first_last_frame"]');
+      if (modeBtn) modeBtn.click();
+      if (typeof vidFirst?.clear === "function") vidFirst.clear();
+      vidFirst.add([file]);
+    } catch (_) {}
+  };
+
   // ------------------------------------------------------------ studio AI edit tools
   function triggerStudioTool(tab = "inpaint") {
     const currentImg = $("img_result")?.querySelector("img");
@@ -285,7 +312,7 @@
 
     const selectedModel = imgModel() || "nano-banana-pro";
     const selectedRes = imgResolution() || "1K";
-    const modelLabel = selectedModel === "nano-banana-2.1" ? "Nano Banana 2.1" : "Nano Banana Pro";
+    const modelLabel = selectedModel === "nano-banana-2.1" ? "High-Speed Creative" : "Studio Ultra-Detail";
 
     if (prompts.length > 1 && !(await askConfirm(
       `Generate ${prompts.length} images?`,
@@ -478,7 +505,7 @@
     if (mode === "edit_video" && !$("vid_source").files[0]) return notify("Choose a clip to edit.", "warning");
     if (!requireKey()) return;
     if (prompts.length > 1 && !(await askConfirm(
-      `Generate ${prompts.length} videos?`, "Each prompt is a separate Omni Flash render.", `Generate ${prompts.length}`,
+      `Generate ${prompts.length} videos?`, "Each prompt is a separate video render.", `Generate ${prompts.length}`,
       { skipKey: "multi_video" },
     ))) return;
 
@@ -499,7 +526,7 @@
     if (vidFolderId) fd.append("folder_id", vidFolderId);
 
     setBusy($("vid_submit"), true, syncPromptUi);
-    busy("vid_result", prompts.length > 1 ? `Sending ${prompts.length} prompts to Omni Flash…` : "Sending to Omni Flash…", vidAspect() || "9:16");
+    busy("vid_result", prompts.length > 1 ? `Sending ${prompts.length} prompts to the video model…` : "Sending to the video model…", vidAspect() || "9:16");
     try {
       // One request uploads the shared images once and starts every prompt in parallel
       const res = await fetch("/api/studio/generate-video", { method: "POST", headers: apiHeaders(), body: fd });
@@ -508,7 +535,7 @@
       const jobIds = data.job_ids || [data.job_id];
 
       if (jobIds.length === 1) {
-        busy("vid_result", "Omni Flash is rendering… usually a few minutes", vidAspect() || "9:16");
+        busy("vid_result", "Rendering your video… usually a few minutes", vidAspect() || "9:16");
         const job = await pollJob(jobIds[0], { onProgress: (j) => j.progress_msg && busy("vid_result", j.progress_msg, vidAspect() || "9:16") });
         showVideo(job.video_url, job);
         revealRendered($("vid_result").querySelector("video"));

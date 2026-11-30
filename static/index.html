@@ -7,19 +7,17 @@
   <meta name="description" content="Turn a brand link into a researched commercial campaign: cinema-grade 9:16 video ads and 4:5 image ads ready for Meta & TikTok.">
 
   <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300&family=Stack+Sans+Text:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/css/system.css?v=3.0.0">
-  <link rel="stylesheet" href="/static/css/style.css?v=8.0.0">
+  <link rel="stylesheet" href="/static/css/system.css?v=cs1796037073">
+  <link rel="stylesheet" href="/static/css/style.css?v=cs1796037073">
 </head>
 <body class="app">
 
   <!-- Shell: one top bar (brand, studios, tools) over a full-width canvas -->
   <header class="bar topbar" id="bar">
     <a href="/" class="logo brand" aria-label="Ad Studio home">
-      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="12.5" width="8" height="10" rx="2"/></svg>
+      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="10.5" width="8" height="12" rx="2"/></svg>
       <span>Ad Studio</span>
     </a>
     <nav class="nav" aria-label="Main">
@@ -164,6 +162,7 @@
     <div class="sidebar-tools topbar-tools">
       <a class="plan-pill" id="plan_pill" href="/pricing" hidden><i class="fa-solid fa-tag"></i><span>Pricing</span></a>
       <button type="button" class="upgrade-pill" id="upgrade_pill" data-upgrade hidden><i class="fa-solid fa-crown"></i><span>Upgrade</span></button>
+      <button type="button" class="credits-pill" id="topbar_credits_pill" title="View credits &amp; usage"><i class="fa-solid fa-bolt"></i><span id="topbar_credits_text">300 credits</span></button>
       <div class="user-menu-wrap" id="user_menu_wrap">
         <button type="button" class="user-pill" id="user_pill" data-authenticated="false" aria-label="User Account">
           <div class="user-pill-avatar" id="user_pill_avatar"><i class="fa-solid fa-user"></i></div>
@@ -203,7 +202,6 @@
   <!-- Campaign: one guided page                                          -->
   <!-- ================================================================== -->
   <main class="page" id="view_campaign" data-view-panel="campaign">
-    <div class="spectrum" data-spectrum="corner" data-flip="xy" aria-hidden="true"></div>
     <div class="page-head">
       <div>
         <h1>Campaign</h1>
@@ -344,10 +342,6 @@
               <button type="button" data-ads-tab="videos" role="tab" aria-selected="false"><i class="fa-solid fa-film"></i> Videos <span class="count" id="count_videos">0</span></button>
             </div>
             <div class="toolbar-group" id="image_tools">
-              <button type="button" class="btn btn-sm btn-ghost preset-toolbar-pill" id="btn_active_preset" title="Active Creative Reference Preset">
-                <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-bright);"></i>
-                <span id="active_preset_name">Diverse Creative Mix</span>
-              </button>
               <div class="segmented" id="aspect_group" aria-label="Image size">
                 <button type="button" data-ratio="1:1">1:1</button>
                 <button type="button" class="active" data-ratio="4:5">4:5</button>
@@ -377,7 +371,6 @@
   <!-- Image studio: the gallery is the canvas, the composer floats on it -->
   <!-- ================================================================== -->
   <main class="page page-studio" id="view_image" data-view-panel="image" hidden>
-    <div class="spectrum" data-spectrum="horizon" aria-hidden="true"></div>
     <div class="studio-head"><h1>Image studio</h1><p>Image ads from a prompt and your product photos, 1K to 4K. Newest first.</p></div>
     <section class="canvas" aria-label="Image results">
       <div class="stage-current" id="img_result"><div class="media-empty"><i class="fa-regular fa-image"></i><span>Your image appears here</span></div></div>
@@ -502,7 +495,6 @@
   <!-- Video studio: same canvas and composer                             -->
   <!-- ================================================================== -->
   <main class="page page-studio" id="view_video" data-view-panel="video" hidden>
-    <div class="spectrum" data-spectrum="horizon" aria-hidden="true"></div>
     <div class="studio-head"><h1>Video studio</h1><p>Video ads from 4 to 15 seconds, at 9:16, 16:9 or 1:1. Newest first.</p></div>
     <section class="canvas" aria-label="Video results">
       <div class="stage-current" id="vid_result"><div class="media-empty"><i class="fa-solid fa-film"></i><span>Your video appears here</span></div></div>
@@ -808,7 +800,7 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
         <div class="explore-head">
           <div class="explore-title-row">
             <div>
-              <h1 class="explore-main-title">EXPLORE TEMPLATES</h1>
+              <h1 class="explore-main-title">Explore templates</h1>
               <p class="muted small" style="margin: 2px 0 0;">1,960+ curated Pinterest advertising designs across 22 industries. Upload your product to recreate any visual with photorealistic fidelity.</p>
             </div>
             <div class="explore-head-right">
@@ -816,7 +808,7 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
                 <i class="fa-solid fa-magnifying-glass"></i>
                 <input type="search" id="tpl_search_input" class="input input-sm" placeholder="Search templates by aesthetic, category, or industry..." autocomplete="off">
               </div>
-              <div class="segmented seg-list" id="tpl_media_type_filter">
+              <div class="segmented" id="tpl_media_type_filter">
                 <button type="button" data-media="all" class="active">All</button>
                 <button type="button" data-media="image"><i class="fa-regular fa-image"></i> Images</button>
                 <button type="button" data-media="video"><i class="fa-solid fa-film"></i> Videos</button>
@@ -964,7 +956,6 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
 
   <!-- Supabase Authentication Dialog -->
   <dialog id="auth_dialog" class="auth-dialog" aria-labelledby="auth_title">
-    <div class="spectrum" data-spectrum="corner" data-flip="xy" data-cell="14" aria-hidden="true"></div>
     <div class="auth-dialog-body">
       <button type="button" class="auth-close-btn" id="auth_close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
       <div class="auth-header">
@@ -1272,10 +1263,33 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
                 <label for="prof_input_email" class="field-label">Email Address</label>
                 <input type="email" id="prof_input_email" class="input input-sm" readonly disabled>
               </div>
+              <div class="template-field">
+                <label for="prof_input_company" class="field-label">Brand / Company</label>
+                <input type="text" id="prof_input_company" class="input input-sm" placeholder="e.g. Growthz, Acme Studio">
+              </div>
+              <div class="template-field">
+                <label for="prof_input_brand_url" class="field-label">Website URL</label>
+                <input type="url" id="prof_input_brand_url" class="input input-sm" placeholder="https://yourbrand.com">
+              </div>
               <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
-                <button type="submit" class="btn btn-sm btn-primary" id="btn_save_profile_settings"><i class="fa-solid fa-check"></i> Save Name</button>
+                <button type="submit" class="btn btn-sm btn-primary" id="btn_save_profile_settings"><i class="fa-solid fa-check"></i> Save Profile</button>
               </div>
             </form>
+          </div>
+
+          <!-- Credit History & Database CSV Export -->
+          <div class="profile-projects-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h4 style="margin: 0; font-size: 15px; font-weight: 500;">Credit Ledger &amp; CSV Export</h4>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <a class="btn btn-xs btn-outline" href="/api/export/creatives.csv" download><i class="fa-solid fa-file-csv"></i> Generations CSV</a>
+                <a class="btn btn-xs btn-outline" href="/api/export/credits.csv" download><i class="fa-solid fa-file-csv"></i> Credits CSV</a>
+                <a class="btn btn-xs btn-outline" href="/api/export/users.csv" download><i class="fa-solid fa-file-csv"></i> Users CSV</a>
+              </div>
+            </div>
+            <div class="prof-project-list" id="prof_credit_history" style="max-height: 170px; overflow-y: auto;">
+              <!-- Dynamically populated -->
+            </div>
           </div>
 
           <!-- Quick Project Manager inside Profile -->
@@ -1360,6 +1374,10 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
             <div class="rec-palette-row" id="rec_tpl_palette">
               <!-- Color dots -->
             </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+              <button type="button" class="btn btn-xs btn-outline" id="tpl_to_image_studio"><i class="fa-regular fa-image"></i> Open in Image Studio</button>
+              <button type="button" class="btn btn-xs btn-outline" id="tpl_to_video_studio"><i class="fa-solid fa-film"></i> Animate in Video Studio</button>
+            </div>
           </div>
         </div>
 
@@ -1407,7 +1425,7 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
               </div>
               <div class="rec-field">
                 <label for="rec_product_name" class="rec-label-sub">Product name</label>
-                <input type="text" id="rec_product_name" class="input input-sm rec-input" placeholder="e.g. Sour Cherry Mist, Serum">
+                <input type="text" id="rec_product_name" class="input input-sm rec-input" placeholder="e.g. Serum, Sneaker, Watch">
               </div>
             </div>
 
@@ -1427,7 +1445,7 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
             <div class="rec-field-row">
               <div class="rec-field" style="flex:1;">
                 <label class="rec-label-sub">Aspect ratio</label>
-                <div class="segmented seg-list rec-aspect-seg" id="rec_aspect_seg">
+                <div class="segmented rec-aspect-seg" id="rec_aspect_seg">
                   <button type="button" data-ratio="4:5" class="active">4:5</button>
                   <button type="button" data-ratio="1:1">1:1</button>
                   <button type="button" data-ratio="9:16">9:16</button>
@@ -1453,7 +1471,9 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
               </div>
               <div class="rec-result-actions">
                 <a id="rec_download_btn" href="#" download="ad_creative.png" class="btn btn-sm btn-primary" target="_blank"><i class="fa-solid fa-download"></i> Download</a>
-                <button type="button" class="btn btn-sm btn-outline" id="rec_btn_studio"><i class="fa-solid fa-arrow-up-right-from-square"></i> Studio</button>
+                <button type="button" class="btn btn-sm btn-outline" id="rec_btn_studio"><i class="fa-regular fa-image"></i> Image Studio</button>
+                <button type="button" class="btn btn-sm btn-outline" id="rec_btn_to_video"><i class="fa-solid fa-film"></i> Video Studio</button>
+                <button type="button" class="btn btn-sm btn-outline" id="rec_btn_to_editor"><i class="fa-solid fa-paintbrush"></i> Edit</button>
                 <button type="button" class="btn btn-sm btn-ghost" id="rec_btn_again"><i class="fa-solid fa-rotate-right"></i> Try Again</button>
               </div>
 
@@ -1468,7 +1488,7 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
             <button type="submit" class="btn-recreate-cta" id="btn_submit_recreate">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span>Recreate Ad</span>
-              <span class="rec-btn-chip">Nano Banana 2.1</span>
+              <span class="rec-btn-chip">High-Speed Creative</span>
             </button>
           </form>
         </div>
@@ -1692,14 +1712,13 @@ Morning mist, soft side light, the brand mark top left. 9:16</code></pre>
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/static/js/auth.js?v=2.1.0"></script>
-  <script src="/static/js/spectrum.js?v=1.0.0"></script>
+  <script src="/static/js/auth.js?v=2.2.0"></script>
   <script src="/static/js/core.js?v=4.1.1"></script>
-  <script src="/static/js/render_loader.js?v=4.0.0"></script>
-  <script src="/static/js/campaign.js?v=3.4.0"></script>
-  <script src="/static/js/studios.js?v=3.6.1"></script>
+  <script src="/static/js/render_loader.js?v=4.2.0"></script>
+  <script src="/static/js/campaign.js?v=3.5.0"></script>
+  <script src="/static/js/studios.js?v=3.7.0"></script>
   <script src="/static/js/viewer.js?v=1.0.1"></script>
-  <script src="/static/js/saved_creatives.js?v=1.2.1"></script>
+  <script src="/static/js/saved_creatives.js?v=1.3.0"></script>
   <script src="/static/js/editor.js?v=1.0.0"></script>
   <script src="/static/js/composer.js?v=1.2.1"></script>
   <script src="/static/js/batch.js?v=1.3.0"></script>

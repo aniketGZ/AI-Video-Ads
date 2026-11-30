@@ -12,6 +12,7 @@ Rendering reuses the existing endpoints: images go through
 """
 import os
 import re
+import time
 import uuid
 import json
 import asyncio
@@ -42,6 +43,7 @@ from media_utils import resolve_generated_path, hex_to_color_name, sanitize_vide
 from creative_strategist import CreativeStrategist, CampaignMatrix
 from creative_director import CreativeDirector
 from prompt_writers import StaticPromptWriter, VideoScriptWriter
+from persona_brainstormer import brainstorm_personas
 
 logger = logging.getLogger(__name__)
 
@@ -265,6 +267,7 @@ class PromptsRequest(BaseModel):
     meta_refs: Optional[Dict[str, Any]] = None
     style_tokens: Optional[Dict[str, Any]] = None
     campaign_matrix: Optional[Dict[str, Any]] = None
+    brainstorm: Optional[Dict[str, Any]] = None
     preset_id: Optional[str] = None
 
 
@@ -696,7 +699,7 @@ def _prompt_batch_instructions(
         "CASTING & PROMPT RULE: In scene, beats (visual action), and video_prompt, NEVER use proper personal names "
         "(e.g. do NOT write 'Ananya', 'Sarah', etc.). Always describe talent anonymously using realistic demographic and situational "
         "descriptors (e.g. 'A 24-year-old female commuter', 'A young professional'). NEVER request, imply, or describe celebrity likeness, "
-        "famous actors, or glamorous influencers. All talent should look like everyday relatable real people with natural unretouched skin.\n"
+        "famous actors, or public figures. All talent should look like photogenic, well-groomed people with clear, smooth, healthy blemish-free skin.\n"
         f"{NO_FABRICATED_CLAIMS_RULE}"
     )
 
@@ -817,6 +820,60 @@ def _save_brand_profile(url: str, intel: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Step 2: brand intelligence
 # ---------------------------------------------------------------------------
+_RESEARCH_CACHE: Dict[str, tuple] = {}
+_RESEARCH_CACHE_TTL_S = 1800
+
+
+def _norm_cache_url(url: str) -> str:
+    return (url or "").strip().lower().rstrip("/")
+
+
+async def _get_cached_research(url: str, client: Any):
+    key = _norm_cache_url(url)
+    now = time.time()
+    cached = _RESEARCH_CACHE.get(key)
+    if cached and (now - cached[0]) < _RESEARCH_CACHE_TTL_S:
+        logger.info(f"[flow/analyze] research cache HIT for {key}")
+        return cached[1], cached[2], cached[3], cached[4]
+
+    crawl = await asyncio.to_thread(crawl_brand_site, url)
+    site_text = crawl_digest(crawl)
+    if not crawl["pages"]:
+        logger.warning(f"[flow/analyze] could not read any page of {url}; relying on search")
+
+    research_prompt = (
+        f"You are a brand strategist researching {url}.\n"
+        f"The brand's own site (pages crawled just now):\n{site_text or '(the site could not be read; rely on search)'}\n\n"
+        "Using the site and Google Search, report: brand and hero product; category; what is sold; price positioning; "
+        "the main country or countries it sells in and the evidence; how the brand talks (tone, vocabulary); the feeling "
+        "it promises; who buys it (age, gender, location, income, lifestyle, culture); their pains, desires, objections "
+        "and buying triggers; visual identity (colours, photography style).\n"
+        "CUSTOMER REVIEWS: search for reviews of this brand and its products on Amazon, Trustpilot, Google reviews, "
+        "Reddit and retailers in its market. Quote up to 25 short review snippets word for word, each with the site it "
+        "came from, and the overall ratings shown there. If you find none, say so plainly; never paraphrase a review as "
+        "a quote or invent one.\n"
+        "List every guarantee, rating, statistic, ingredient claim, certification or offer exactly as the site states it."
+    )
+    try:
+        research = await asyncio.to_thread(
+            client.models.generate_content,
+            model=TEXT_MODEL,
+            contents=research_prompt,
+            config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]),
+        )
+    except Exception as ground_err:
+        logger.warning(f"[flow/analyze] search grounding unavailable, using page text only: {ground_err}")
+        research = await asyncio.to_thread(client.models.generate_content, model=TEXT_MODEL, contents=research_prompt)
+    research_text = research.text or ""
+    research_sources = _grounding_sources(research)
+
+    if len(_RESEARCH_CACHE) >= 50:
+        oldest_key = min(_RESEARCH_CACHE, key=lambda k: _RESEARCH_CACHE[k][0])
+        _RESEARCH_CACHE.pop(oldest_key, None)
+    _RESEARCH_CACHE[key] = (now, crawl, site_text, research_text, research_sources)
+    return crawl, site_text, research_text, research_sources
+
+
 @router.post("/analyze")
 async def analyze_brand(
     url: str = Form(...),
@@ -865,37 +922,7 @@ async def analyze_brand(
     products_task = asyncio.create_task(_describe_products(client, image_parts)) if image_parts else None
 
     try:
-        crawl = await asyncio.to_thread(crawl_brand_site, url)
-        site_text = crawl_digest(crawl)
-        if not crawl["pages"]:
-            logger.warning(f"[flow/analyze] could not read any page of {url}; relying on search")
-
-        # Research pass with Google Search grounding (tools and response_schema cannot be combined)
-        research_prompt = (
-            f"You are a brand strategist researching {url}.\n"
-            f"The brand's own site (pages crawled just now):\n{site_text or '(the site could not be read; rely on search)'}\n\n"
-            "Using the site and Google Search, report: brand and hero product; category; what is sold; price positioning; "
-            "the main country or countries it sells in and the evidence; how the brand talks (tone, vocabulary); the feeling "
-            "it promises; who buys it (age, gender, location, income, lifestyle, culture); their pains, desires, objections "
-            "and buying triggers; visual identity (colours, photography style).\n"
-            "CUSTOMER REVIEWS: search for reviews of this brand and its products on Amazon, Trustpilot, Google reviews, "
-            "Reddit and retailers in its market. Quote up to 25 short review snippets word for word, each with the site it "
-            "came from, and the overall ratings shown there. If you find none, say so plainly; never paraphrase a review as "
-            "a quote or invent one.\n"
-            "List every guarantee, rating, statistic, ingredient claim, certification or offer exactly as the site states it."
-        )
-        try:
-            research = await asyncio.to_thread(
-                client.models.generate_content,
-                model=TEXT_MODEL,
-                contents=research_prompt,
-                config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]),
-            )
-        except Exception as ground_err:
-            logger.warning(f"[flow/analyze] search grounding unavailable, using page text only: {ground_err}")
-            research = await asyncio.to_thread(client.models.generate_content, model=TEXT_MODEL, contents=research_prompt)
-        research_text = research.text or ""
-        research_sources = _grounding_sources(research)
+        crawl, site_text, research_text, research_sources = await _get_cached_research(url, client)
 
         if logo_task:
             try:
@@ -930,7 +957,7 @@ async def analyze_brand(
             "- bullseye_target: ONE specific person who is the single most valuable buyer (not an average of segments). "
             "persona_name should be realistic and authentic to the culture/market (do not default to common repetitive AI cliché names like 'Ananya Sharma', 'Priya Sharma', 'Sarah Miller', 'Alex', etc.). "
             "trigger_moment is the everyday moment they feel the problem. casting_description is a concrete on-camera look "
-            "(age, ethnicity, styling, wardrobe, setting, natural unretouched skin) for image and video models, true to that market. "
+            "(age, ethnicity, styling, wardrobe, setting, photogenic clear healthy skin with no blemishes or acne) for image and video models, true to that market. "
             "NEVER reference or resemble celebrities, famous actors, or public figures.\n"
             "- competitor_takeaways: derived from the competitor research only; empty lists when there is none.\n"
             "- color_palette: 3-5 colour names or hex codes from the brand identity.\n"
@@ -945,15 +972,37 @@ async def analyze_brand(
             client.models.generate_content,
             model=TEXT_MODEL,
             contents=[*image_parts, *logo_parts, analysis_prompt],
-            config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=BrandIntelligence, temperature=0.7),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=BrandIntelligence,
+                temperature=0.7,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+            ),
         )
         voice_call = asyncio.to_thread(
             client.models.generate_content,
             model=TEXT_MODEL,
             contents=_voice_proof_prompt(site_text, research_text, research_sources, (comp or {}).get("market")),
-            config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=BrandVoiceProof, temperature=0.7),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=BrandVoiceProof,
+                temperature=0.7,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+            ),
         )
-        response, voice_response = await asyncio.gather(intel_call, voice_call, return_exceptions=True)
+        brainstorm_call = brainstorm_personas(
+            client,
+            {
+                "url": url,
+                "brand_name": urlparse(url).netloc or url,
+                "product_name": "the product",
+                "raw_research": research_text,
+                "competitor_research": _competitor_brief(comp),
+            },
+        )
+        response, voice_response, brainstorm_response = await asyncio.gather(
+            intel_call, voice_call, brainstorm_call, return_exceptions=True
+        )
         if isinstance(response, Exception):
             raise response
         intelligence = json.loads(response.text)
@@ -962,6 +1011,13 @@ async def analyze_brand(
             voice_proof: Dict[str, Any] = {}
         else:
             voice_proof = json.loads(voice_response.text)
+        if isinstance(brainstorm_response, Exception):
+            logger.warning(f"[flow/analyze] parallel brainstorm failed (UI will retry): {brainstorm_response}")
+            brainstorm_data = None
+        else:
+            brainstorm_data = brainstorm_response
+            if isinstance(brainstorm_data, dict):
+                brainstorm_data["brand_name"] = intelligence.get("brand_name") or brainstorm_data.get("brand_name")
     except HTTPException:
         for task in (products_task, logo_task):
             if task:
@@ -1003,27 +1059,12 @@ async def analyze_brand(
     intelligence["references"] = references
     _apply_voice_proof(intelligence, voice_proof, crawl, research_text, research_sources, (comp or {}).get("market"))
 
-    # Auto-detect best matching creative library preset from Pinterest reference atlas
-    try:
-        from creative_library_presets import detect_best_preset_for_brand, get_presets_for_industry, DIVERSE_PRESET
-        detected = detect_best_preset_for_brand(
-            brand_category=intelligence.get("product_category", ""),
-            business_type=intelligence.get("business_type", ""),
-            product_name=intelligence.get("product_name", ""),
-            brand_name=intelligence.get("brand_name", "")
-        )
-        intelligence["detected_preset"] = DIVERSE_PRESET
-        intelligence["industry_preset"] = detected
-        ind_presets = get_presets_for_industry(intelligence.get("product_category", ""))
-        intelligence["available_presets"] = [DIVERSE_PRESET] + [p for p in ind_presets if p["id"] != "diverse"]
-    except Exception as e:
-        logger.warning(f"[flow/analyze] could not detect creative preset: {e}")
-
     _save_brand_profile(url, intelligence)
 
     return {
         "url": url,
         "intelligence": intelligence,
+        "brainstorm": brainstorm_data,
         "product_image_paths": image_paths,
         "competitor": {
             "run_id": competitor_run_id,
@@ -1034,6 +1075,23 @@ async def analyze_brand(
             "note": competitor_note,
         },
     }
+
+
+class BrainstormRequest(BaseModel):
+    intelligence: Dict[str, Any]
+
+
+@router.post("/brainstorm")
+async def brainstorm_campaign_personas(req: BrainstormRequest, x_api_key: Optional[str] = Header(None)):
+    """Brainstorming Agent: Mind-maps USP ad groups, target personas, hobbies, and Meta Advantage+ signals."""
+    client = _require_client(x_api_key)
+    intel = req.intelligence or {}
+    try:
+        result = await brainstorm_personas(client, intel)
+        return {"status": "success", **result}
+    except Exception as e:
+        logger.error(f"[flow/brainstorm] Persona brainstorming failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Persona brainstorming failed: {e}")
 
 
 # ---------------------------------------------------------------------------
@@ -1098,6 +1156,9 @@ async def generate_campaign_strategy(req: StrategyRequest, x_api_key: Optional[s
 async def write_ad_prompts(req: PromptsRequest, x_api_key: Optional[str] = Header(None)):
     client = _require_client(x_api_key)
     intel = req.intelligence or {}
+    # Inject brainstormed persona & hobby angles into intelligence BEFORE A5 Strategist & A6/A7 Writers
+    if req.brainstorm and isinstance(req.brainstorm, dict) and req.brainstorm.get("usp_groups"):
+        intel = {**intel, "brainstorm": req.brainstorm}
     image_count = max(1, min(req.image_count, MAX_PROMPTS))
     video_count = max(0, min(req.video_count, MAX_PROMPTS))
     aspect = req.aspect_ratio if req.aspect_ratio in ("1:1", "4:5", "9:16", "16:9") else "4:5"
@@ -1180,10 +1241,8 @@ async def write_ad_prompts(req: PromptsRequest, x_api_key: Optional[str] = Heade
     static_briefs = matrix.statics[:image_count]
     video_briefs = matrix.videos[:video_count]
 
-    # Creative Library Preset resolution (defaults to Diverse Creative Mix for maximum campaign theme variety)
-    preset_id = req.preset_id or intel.get("selected_preset_id") or "diverse"
-    if not preset_id:
-        preset_id = "diverse" 
+    # Pinterest presets are removed from Campaign Builder; creatives rely purely on brand & persona signals
+    preset_id = None
 
     # -----------------------------------------------------------------------
     # Step 3.2: Parallel Batched Prompt Writing (A6 Static Writer & A7 Video Writer)
@@ -1245,15 +1304,12 @@ async def write_ad_prompts(req: PromptsRequest, x_api_key: Optional[str] = Heade
     audited_videos = audit["video_ads"]
     audit_stats = audit["stats"]
 
-    from creative_library_presets import get_preset_by_id
-    preset_info = get_preset_by_id(preset_id) if preset_id else None
-
     return {
         "brand_mode": mode,
         "uses_product_lock": has_product_ref,
         "aspect_ratio": aspect,
-        "preset_id": preset_id,
-        "preset_info": preset_info,
+        "preset_id": None,
+        "preset_info": None,
         "test_plan": [t.model_dump() for t in matrix.test_plan],
         "image_ads": audited_images,
         "video_ads": audited_videos,

@@ -6,19 +6,17 @@
   <title>Ad Studio · One brand link in, a campaign of ads out</title>
   <meta name="description" content="Paste a brand link. Ad Studio reads your site, studies competitors' live Meta ads, and renders 4:5 image ads and 9:16 video ads with the copy for each.">
   <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300&family=Stack+Sans+Text:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/static/css/system.css?v=3.0.0">
-  <link rel="stylesheet" href="/static/css/site.css?v=4.0.0">
+  <link rel="stylesheet" href="/static/css/system.css?v=cs1796037073">
+  <link rel="stylesheet" href="/static/css/site.css?v=cs1796037073">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body class="site">
 
   <header class="bar" id="bar">
     <a href="/" class="logo" aria-label="Ad Studio home">
-      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="12.5" width="8" height="10" rx="2"/></svg>
+      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="10.5" width="8" height="12" rx="2"/></svg>
       <span>Ad Studio</span>
     </a>
     <nav class="bar-links" aria-label="Main">
@@ -34,11 +32,11 @@
   </header>
 
   <main>
-    <!-- ============================================================ hero: the claim, the field, the ads -->
-    <section class="hero" aria-labelledby="hero_h">
-      <div class="spectrum" data-spectrum="valley" aria-hidden="true"></div>
+    <!-- ============================================================ hero: the claim, the field, the strips -->
+    <section class="hero has-aurora" aria-labelledby="hero_h">
+      <div class="aurora" aria-hidden="true"><i></i></div><div class="grain" aria-hidden="true"></div>
       <div class="wrap hero-copy">
-        <h1 id="hero_h" class="t-hero">One brand link in.<br>A whole campaign out.</h1>
+        <h1 id="hero_h" class="t-hero">One brand link in.<br><span class="hero-grad">A whole campaign out.</span></h1>
         <p class="lead">Ad Studio reads your site, studies your competitors' live Meta ads and renders 25 image ads and 25 video ads.</p>
         <form class="link-form js-link-form" action="/app" novalidate>
           <label class="sr-only" for="hero_url">Your website or product page</label>
@@ -48,39 +46,55 @@
         <p class="link-note" aria-live="polite"></p>
         <p class="hero-note">300 free credits when you sign up. No card.</p>
       </div>
-      <div class="hero-reel">
-        <figure class="r45"><img src="/static/demo/woodland/ad_s01.jpg" width="928" height="1152" alt="Woodland image ad: Sneakers Fail. Leather Boots Prevail."><figcaption>Image 4:5</figcaption></figure>
-        <figure class="r916 lift"><video src="/static/showcase_videos/woodland_trail_waterproof.mp4" poster="/static/demo/woodland/video_1_poster.jpg" width="540" height="960" autoplay muted loop playsinline preload="metadata" aria-label="Woodland video ad: Soaking trail shoes?"></video><figcaption>Video 9:16</figcaption></figure>
-        <figure class="r916"><video src="/static/showcase_videos/athletic_kinetic_sneaker.mp4" poster="/static/landing/thumbs/vert_sneaker.jpg" width="720" height="1280" autoplay muted loop playsinline preload="metadata" aria-label="Sunscreen video ad: a commuter applies SPF 50"></video><figcaption>Video 9:16</figcaption></figure>
-        <figure class="r45 lift"><img src="/static/showcase_images/hyphen_glow.jpg" width="928" height="1152" alt="Skincare image ad: a woman by a sandstone window"><figcaption>Image 4:5</figcaption></figure>
-        <figure class="r916"><video src="/static/showcase_videos/skincare_floating_orbit.mp4" poster="/static/landing/thumbs/vert_beauty.jpg" width="720" height="1280" autoplay muted loop playsinline preload="metadata" aria-label="Skincare video ad: a man holds a pump bottle to camera"></video><figcaption>Video 9:16</figcaption></figure>
+      <div class="fan" id="fan" aria-label="Ads from real runs">
+          <figure class="fan-card r45" style="--i:-3; --a:3"><img src="/static/showcase_images/neemans_commute.jpg" width="928" height="1152" alt="Neemans commute sneaker image ad" loading="lazy"></figure>
+          <figure class="fan-card r916" style="--i:-2; --a:2"><video src="/static/landing/videos/hero_v1.mp4" poster="/static/landing/videos/hero_v1.jpg" width="540" height="960" autoplay muted loop playsinline preload="metadata" aria-label="Video ad reel 1"></video></figure>
+          <figure class="fan-card r45" style="--i:-1; --a:1"><img src="/static/demo/woodland/ad_s01.jpg" width="928" height="1152" alt="Woodland image ad: Sneakers fail. Leather boots prevail."></figure>
+          <figure class="fan-card r916" style="--i:0; --a:0"><video src="/static/landing/videos/hero_v2.mp4" poster="/static/landing/videos/hero_v2.jpg" width="540" height="960" autoplay muted loop playsinline preload="metadata" aria-label="Video ad reel 2"></video></figure>
+          <figure class="fan-card r45" style="--i:1; --a:1"><img src="/static/showcase_images/hyphen_glow.jpg" width="928" height="1152" alt="Skincare image ad: Hyphen Glow"></figure>
+          <figure class="fan-card r916" style="--i:2; --a:2"><video src="/static/landing/videos/hero_v3.mp4" poster="/static/landing/videos/hero_v3.jpg" width="540" height="960" autoplay muted loop playsinline preload="metadata" aria-label="Video ad reel 3"></video></figure>
+          <figure class="fan-card r45" style="--i:3; --a:3"><img src="/static/showcase_images/greensoul_posture.jpg" width="928" height="1152" alt="GreenSoul posture chair image ad" loading="lazy"></figure>
       </div>
     </section>
 
-    <!-- ============================================================ the run: a list and one big frame -->
+    <!-- ============================================================ the run: a contact sheet and a loupe -->
     <section id="run" aria-labelledby="run_h">
       <div class="board sec-head">
         <h2 id="run_h" class="t-head rv">Every ad from one run</h2>
-        <p class="rv">Woodland, the outdoor footwear brand, went in as one website link. These came back. Pick one to see it.</p>
+        <p class="rv">Woodland, the outdoor footwear brand, went in as one website link. Fifteen of the ads that came back. Pick a frame to see it.</p>
       </div>
       <div class="wrap run-grid">
-        <ol class="run-list" id="run_list">
-            <li><button type="button" class="run-item" aria-pressed="true" data-src="/static/demo/woodland/video_1.mp4" data-poster="/static/demo/woodland/video_1_poster.jpg" data-kind="video" data-meta="Problem, then fix · Video 9:16, 10 s" data-cta="Reels and Stories"><b>Soaking trail shoes?</b><span>Video 9:16, 10 s</span></button></li>
-            <li><button type="button" class="run-item" aria-pressed="false" data-src="/static/demo/woodland/ad_s01.jpg" data-poster="" data-kind="image" data-meta="Us vs. them · Image 4:5" data-cta="Shop now"><b>Sneakers fail. Leather boots prevail.</b><span>Image 4:5</span></button></li>
-            <li><button type="button" class="run-item" aria-pressed="false" data-src="/static/demo/woodland/ad_s02.jpg" data-poster="" data-kind="image" data-meta="Durability · Image 4:5" data-cta="Get 10% off"><b>Built to repel tough elements</b><span>Image 4:5</span></button></li>
-            <li><button type="button" class="run-item" aria-pressed="false" data-src="/static/demo/woodland/ad_s06.jpg" data-poster="" data-kind="image" data-meta="Problem, then fix · Image 4:5" data-cta="Gear up now"><b>Stop hiking in wet sneakers</b><span>Image 4:5</span></button></li>
-            <li><button type="button" class="run-item" aria-pressed="false" data-src="/static/demo/woodland/video_2.mp4" data-poster="/static/demo/woodland/video_2_poster.jpg" data-kind="video" data-meta="Problem, then fix · Video 9:16, 10 s" data-cta="Reels and Stories"><b>Tired of wet sneakers?</b><span>Video 9:16, 10 s</span></button></li>
-            <li><button type="button" class="run-item" aria-pressed="false" data-src="/static/demo/woodland/ad_s18.jpg" data-poster="" data-kind="image" data-meta="Heritage · Image 4:5" data-cta="Explore now"><b>Trusted by explorers since 1992</b><span>Image 4:5</span></button></li>
-            <li><button type="button" class="run-item" aria-pressed="false" data-src="/static/demo/woodland/ad_s15.jpg" data-poster="" data-kind="image" data-meta="Benefit · Image 4:5" data-cta="Shop sale"><b>Repel mud. Master trails.</b><span>Image 4:5</span></button></li>
-        </ol>
+        <div class="sheet glass" id="run_list">
+            <ol class="sheet-strip" start="1">
+              <li><button type="button" class="run-item r916" aria-pressed="true" data-src="/static/demo/woodland/video_1.mp4" data-poster="/static/demo/woodland/video_1_poster.jpg" data-kind="video" data-meta="Problem, then fix. Video 9:16, 10 s" data-cta="Reels and Stories"><img src="/static/demo/woodland/video_1_poster.jpg" alt="" loading="lazy"><b class="sr-only">Soaking trail shoes?</b><span class="thumb-tag">9:16</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s01.jpg" data-poster="" data-kind="image" data-meta="Us vs. them. Image 4:5" data-cta="Shop now"><img src="/static/demo/woodland/ad_s01.jpg" alt="" loading="lazy"><b class="sr-only">Sneakers fail. Leather boots prevail.</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s02.jpg" data-poster="" data-kind="image" data-meta="Durability. Image 4:5" data-cta="Get 10% off"><img src="/static/demo/woodland/ad_s02.jpg" alt="" loading="lazy"><b class="sr-only">Built to repel tough elements</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s05.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Claim 5% off"><img src="/static/demo/woodland/ad_s05.jpg" alt="" loading="lazy"><b class="sr-only">Ordinary shoes slip. We conquer.</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s06.jpg" data-poster="" data-kind="image" data-meta="Problem, then fix. Image 4:5" data-cta="Gear up now"><img src="/static/demo/woodland/ad_s06.jpg" alt="" loading="lazy"><b class="sr-only">Stop hiking in wet sneakers</b><span class="thumb-tag">4:5</span></button></li>
+            </ol>
+            <ol class="sheet-strip" start="6">
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s10.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Get 5% off"><img src="/static/demo/woodland/ad_s10.jpg" alt="" loading="lazy"><b class="sr-only">Conquer muddy trails effortlessly</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s11.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Shop now"><img src="/static/demo/woodland/ad_s11.jpg" alt="" loading="lazy"><b class="sr-only">Wet trails require real boots</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s12.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Gear up"><img src="/static/demo/woodland/ad_s12.jpg" alt="" loading="lazy"><b class="sr-only">Built for the toughest terrains</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r916" aria-pressed="false" data-src="/static/demo/woodland/video_2.mp4" data-poster="/static/demo/woodland/video_2_poster.jpg" data-kind="video" data-meta="Problem, then fix. Video 9:16, 10 s" data-cta="Reels and Stories"><img src="/static/demo/woodland/video_2_poster.jpg" alt="" loading="lazy"><b class="sr-only">Tired of wet sneakers?</b><span class="thumb-tag">9:16</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s15.jpg" data-poster="" data-kind="image" data-meta="Benefit. Image 4:5" data-cta="Shop sale"><img src="/static/demo/woodland/ad_s15.jpg" alt="" loading="lazy"><b class="sr-only">Repel mud. Master trails.</b><span class="thumb-tag">4:5</span></button></li>
+            </ol>
+            <ol class="sheet-strip" start="11">
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s17.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Gear up"><img src="/static/demo/woodland/ad_s17.jpg" alt="" loading="lazy"><b class="sr-only">Crafted for heavy duty grip</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s18.jpg" data-poster="" data-kind="image" data-meta="Heritage. Image 4:5" data-cta="Explore now"><img src="/static/demo/woodland/ad_s18.jpg" alt="" loading="lazy"><b class="sr-only">Trusted by explorers since 1992</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s20.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Try risk-free"><img src="/static/demo/woodland/ad_s20.jpg" alt="" loading="lazy"><b class="sr-only">Eco-friendly power for trails</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s22.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Get 10% off"><img src="/static/demo/woodland/ad_s22.jpg" alt="" loading="lazy"><b class="sr-only">Crafted for nature since 1992</b><span class="thumb-tag">4:5</span></button></li>
+              <li><button type="button" class="run-item r45" aria-pressed="false" data-src="/static/demo/woodland/ad_s23.jpg" data-poster="" data-kind="image" data-meta="Image 4:5" data-cta="Claim offer"><img src="/static/demo/woodland/ad_s23.jpg" alt="" loading="lazy"><b class="sr-only">Trusted by outdoor explorers</b><span class="thumb-tag">4:5</span></button></li>
+            </ol>
+        </div>
         <figure class="run-stage" id="run_stage">
           <div class="run-frame is-tall"><video src="/static/demo/woodland/video_1.mp4" poster="/static/demo/woodland/video_1_poster.jpg" width="540" height="960" muted loop playsinline autoplay preload="metadata" aria-label="Woodland video ad: Soaking trail shoes?"></video></div>
-          <figcaption><span id="run_meta">Problem, then fix · Video 9:16, 10 s</span><span class="status-dot" id="run_cta">Reels and Stories</span></figcaption>
+          <figcaption><span id="run_meta">Problem, then fix. Video 9:16, 10 s</span><span class="status-dot" id="run_cta">Reels and Stories</span></figcaption>
         </figure>
       </div>
     </section>
 
-    <!-- ============================================================ how a run works -->
+    <!-- ============================================================ how a run works: four frames, one open -->
     <section id="how" aria-labelledby="how_h">
       <div class="board sec-head">
         <h2 id="how_h" class="t-head rv">How a run works</h2>
@@ -88,9 +102,8 @@
       </div>
       <div class="board">
         <div class="stages-row" id="stages_row">
-          <div class="spectrum" data-spectrum="band" aria-hidden="true"></div>
           <div class="stage-panel is-open">
-            <button type="button" class="stage-toggle" aria-expanded="true" aria-controls="stage_1"><span class="stage-sliver">Read the brand</span></button>
+            <button type="button" class="stage-toggle" aria-expanded="true" aria-controls="stage_1"><span class="stage-sliver"><b>1</b> Read the brand</span></button>
             <div class="stage-open" id="stage_1">
               <div class="stage-text"><h3>Read the brand</h3><p>It reads your site the way a strategist would: palette, type, voice, current offers and the claims you can back up.</p></div>
               <div class="stage-proof"><div class="proof-card"><b>Woodland's palette, from its site</b>
@@ -98,21 +111,21 @@
             </div>
           </div>
           <div class="stage-panel">
-            <button type="button" class="stage-toggle" aria-expanded="false" aria-controls="stage_2"><span class="stage-sliver">Study the competition</span></button>
+            <button type="button" class="stage-toggle" aria-expanded="false" aria-controls="stage_2"><span class="stage-sliver"><b>2</b> Study the competition</span></button>
             <div class="stage-open" id="stage_2">
               <div class="stage-text"><h3>Study the competition</h3><p>It pulls your competitors' live ads from the Meta Ad Library and keeps the 50 that have run longest.</p></div>
               <div class="stage-proof"><div class="proof-card"><b>Competitor ads selected</b><div class="meter-big"><span class="num">50</span><small>of 50</small></div><div class="meter-track"><i></i></div></div></div>
             </div>
           </div>
           <div class="stage-panel">
-            <button type="button" class="stage-toggle" aria-expanded="false" aria-controls="stage_3"><span class="stage-sliver">Write the angles</span></button>
+            <button type="button" class="stage-toggle" aria-expanded="false" aria-controls="stage_3"><span class="stage-sliver"><b>3</b> Write the angles</span></button>
             <div class="stage-open" id="stage_3">
               <div class="stage-text"><h3>Write the angles</h3><p>Every ad gets an angle, a headline, its copy and a picture brief, written for the customer most likely to buy.</p></div>
               <div class="stage-proof"><ul class="angle-list"><li>Us vs. them <span>Sneaker against boot</span></li><li>Problem, then fix <span>Wet feet, then grip</span></li><li>Heritage <span>Since 1992</span></li></ul></div>
             </div>
           </div>
           <div class="stage-panel">
-            <button type="button" class="stage-toggle" aria-expanded="false" aria-controls="stage_4"><span class="stage-sliver">Render the ads</span></button>
+            <button type="button" class="stage-toggle" aria-expanded="false" aria-controls="stage_4"><span class="stage-sliver"><b>4</b> Render the ads</span></button>
             <div class="stage-open" id="stage_4">
               <div class="stage-text"><h3>Render the ads</h3><p>Images at 4:5 for the feed and videos at 9:16 for Reels and Stories, ready to download with their copy.</p></div>
               <div class="stage-proof"><img src="/static/demo/woodland/ad_s21.jpg" width="928" height="1152" alt="Woodland ad: Built for Trails, Not Slipping" loading="lazy"></div>
@@ -122,26 +135,28 @@
       </div>
     </section>
 
-    <!-- ============================================================ one statement -->
-    <section class="statement-band" aria-labelledby="st_h">
-      <div class="spectrum" data-spectrum="horizon" aria-hidden="true"></div>
+    <!-- ============================================================ one statement, on the red plate -->
+    <section class="statement-band has-aurora" aria-labelledby="st_h">
+      <div class="aurora is-low" aria-hidden="true"><i></i></div><div class="grain" aria-hidden="true"></div>
       <div class="wrap statement-screen">
-      <div class="statement-frames rv" aria-hidden="true"><i class="p"></i><i class="v"></i><i class="p on"></i><i class="v"></i><i class="p"></i></div>
-      <h2 id="st_h" class="t-hero rv">Fifty ads.<br>One link.</h2>
-      <p class="rv">Your brand, your competitors' best ads and the angles between them, turned into a full set for Meta and TikTok.</p>
+        <h2 id="st_h" class="t-hero rv">Fifty ads. One link.</h2>
+        <p class="rv">Your brand, your competitors' best ads and the angles between them, turned into a full set for Meta and TikTok.</p>
+        <div class="statement-frames rv" aria-hidden="true"><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v on"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i><i class="p"></i><i class="v"></i></div>
       </div>
     </section>
 
-    <!-- ============================================================ three things -->
+    <!-- ============================================================ the studio, as a spec sheet -->
     <section aria-labelledby="ui_h">
       <div class="board sec-head">
         <h2 id="ui_h" class="t-head rv">Every setting is one tap</h2>
         <p class="rv">The studio keeps the choices few and the cost in plain sight.</p>
       </div>
-      <div class="board three">
-        <article class="rv"><div class="tile tile-accent cu"><div class="cu-ui" data-ui style="font-size:28px"><span class="ui-gen">Generate <small>360 credits</small></span></div></div><h3>The price is on the button</h3><p>Every render shows its credit cost before you press it.</p></article>
-        <article class="rv"><div class="tile cu"><div class="cu-ui" data-ui style="font-size:24px"><span class="ui-seg"><span>1:1</span><span class="on">4:5</span><span>9:16</span><span>16:9</span></span></div></div><h3>Every feed size</h3><p>Feed, Reels, Stories, square and widescreen, up to 4K.</p></article>
-        <article class="rv"><div class="tile cu"><div class="cu-ui" data-ui style="font-size:32px"><span class="ui-dots" aria-hidden="true"><i style="--d:5"></i><i style="--d:4"></i><i style="--d:3"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:5"></i><i style="--d:4"></i><i style="--d:2"></i><i style="--d:1"></i><i style="--d:1"></i><i style="--d:2"></i><i style="--d:4"></i><i style="--d:3"></i><i style="--d:1"></i><i style="--d:0"></i><i style="--d:0"></i><i style="--d:1"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:2"></i><i style="--d:1"></i><i style="--d:1"></i><i style="--d:2"></i><i style="--d:4"></i></span></div></div><h3>Watch each ad render</h3><p>Every ad builds in its own frame while you keep working.</p></article>
+      <div class="wrap">
+        <dl class="spec">
+          <div class="spec-row rv"><div class="spec-ui"><span class="ui-gen">Generate <small>360 credits</small></span></div><dt>The price is on the button</dt><dd>Every render shows its credit cost before you press it.</dd></div>
+          <div class="spec-row rv"><div class="spec-ui"><span class="ui-seg"><span>1:1</span><span class="on">4:5</span><span>9:16</span><span>16:9</span></span></div><dt>Every feed size</dt><dd>Feed, Reels, Stories, square and widescreen, up to 4K.</dd></div>
+          <div class="spec-row rv"><div class="spec-ui"><span class="ui-develop"><img src="/static/demo/woodland/ad_s15.jpg" alt="" loading="lazy"></span></div><dt>Watch each ad render</dt><dd>Every ad develops in its own frame while you keep working.</dd></div>
+        </dl>
       </div>
     </section>
 
@@ -151,11 +166,13 @@
         <h2 id="plans_h" class="t-head rv">Plans and credits</h2>
         <p class="rv">Start free. The campaign builder is on Pro and Studio; the image, video and batch studios are on every plan.</p>
       </div>
-      <div class="board plan-tiles">
-        <div class="tile plan-tile rv"><h3>Free</h3><p class="plan-price">$0, to start</p><p>300 credits once. About 12 image ads at 2K.</p><button type="button" class="btn" data-auth-modal="signup">Start free</button></div>
-        <div class="tile plan-tile rv"><h3>Starter</h3><p class="plan-price">$19 a month</p><p>2,000 credits. Images up to 4K, video at 1080p.</p><a class="btn" href="/upgrade/checkout?plan=starter">Get Starter</a></div>
-        <div class="tile tile-accent plan-tile rv"><h3>Pro</h3><p class="plan-price">$49 a month</p><p>6,000 credits. The campaign builder and 4K video.</p><a class="btn btn-primary" href="/upgrade/checkout?plan=pro">Get Pro</a></div>
-        <div class="tile plan-tile rv"><h3>Studio</h3><p class="plan-price">$149 a month</p><p>20,000 credits. Everything in Pro.</p><a class="btn" href="/upgrade/checkout?plan=studio">Get Studio</a></div>
+      <div class="wrap">
+        <div class="plan-tiles">
+          <div class="plan-tile rv"><h3>Free</h3><p class="plan-price">$0, to start</p><p>300 credits once. About 12 image ads at 2K.</p><button type="button" class="btn" data-auth-modal="signup">Start free</button></div>
+          <div class="plan-tile rv"><h3>Starter</h3><p class="plan-price">$19 a month</p><p>2,000 credits. Images up to 4K, video at 1080p.</p><a class="btn" href="/upgrade/checkout?plan=starter">Get Starter</a></div>
+          <div class="plan-tile is-rec rv"><h3>Pro</h3><p class="plan-price">$49 a month</p><p>6,000 credits. The campaign builder and 4K video.</p><a class="btn btn-accent" href="/upgrade/checkout?plan=pro">Get Pro</a></div>
+          <div class="plan-tile rv"><h3>Studio</h3><p class="plan-price">$149 a month</p><p>20,000 credits. Everything in Pro.</p><a class="btn" href="/upgrade/checkout?plan=studio">Get Studio</a></div>
+        </div>
         <p class="plans-note">Yearly billing takes 20% off. Every rate is on the <a href="/pricing">pricing page</a>.</p>
       </div>
     </section>
@@ -178,10 +195,10 @@
       </div>
     </section>
 
-    <!-- ============================================================ the close -->
+    <!-- ============================================================ the close, on film -->
     <section class="wrap" aria-labelledby="cta_h">
-      <div class="close rv">
-        <div class="spectrum" data-spectrum="valley" aria-hidden="true"></div>
+      <div class="close has-aurora rv">
+        <div class="aurora" aria-hidden="true"><i></i></div><div class="grain" aria-hidden="true"></div>
         <h2 id="cta_h" class="t-head">Paste your brand link</h2>
         <p>It waits for you in the studio. The image and video studios are free to try.</p>
         <form class="link-form js-link-form" action="/app" novalidate>
@@ -195,21 +212,17 @@
   </main>
 
   <footer class="site-foot">
-    <div class="foot-mark" aria-hidden="true">
-      <svg viewBox="1.5 1.5 21 21"><path fill="#eef0fb" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect x="14.5" y="12.5" width="8" height="10" rx="2" fill="#1453fa"/></svg>
-      <p class="t-display">Ad Studio</p>
-    </div>
     <div class="foot-grid">
+      <a href="/" class="logo foot-logo" aria-label="Ad Studio home"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path class="f-video" fill-rule="evenodd" d="M3.75 1.5h6.75a2.25 2.25 0 0 1 2.25 2.25v16.5a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 20.25V3.75A2.25 2.25 0 0 1 3.75 1.5ZM5.4 8.7v6.6l5.2-3.3Z"/><rect class="f-image" x="14.5" y="10.5" width="8" height="12" rx="2"/></svg><span>Ad Studio</span></a>
       <nav class="foot-col" aria-label="Studios"><b>Studios</b><a href="/app">Campaign builder</a><a href="/app#image">Image studio</a><a href="/app#video">Video studio</a><a href="/app#batch">Batch studio</a></nav>
       <nav class="foot-col" aria-label="Plans"><b>Plans</b><a href="/pricing">Pricing</a><a href="/upgrade/campaign">What a campaign makes</a><a href="/pricing#faq">Questions</a></nav>
       <nav class="foot-col" aria-label="Account"><b>Account</b><a href="#" data-auth-modal="signin">Sign in</a><a href="#" data-auth-modal="signup">Create an account</a><a href="/app#saved">Saved ads</a></nav>
-      <div class="foot-contact"><p style="margin:0">Ad Studio turns one brand link into a researched set of image and video ads for Meta and TikTok.</p></div>
+      <p class="foot-contact">Ad Studio turns one brand link into a researched set of image and video ads for Meta and TikTok.</p>
     </div>
     <div class="foot-last"><span>&copy; 2026 Ad Studio</span><a class="btn btn-sm" href="#bar">Back to top</a></div>
   </footer>
 
   <dialog id="auth_dialog" class="auth-dialog" aria-labelledby="auth_title">
-    <div class="spectrum" data-spectrum="corner" data-flip="xy" data-cell="14" aria-hidden="true"></div>
     <div class="auth-dialog-body">
       <button type="button" class="auth-close-btn" id="auth_close" aria-label="Close">&times;</button>
       <div class="auth-header">
@@ -239,8 +252,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/static/js/auth.js?v=2.1.0"></script>
-  <script src="/static/js/spectrum.js?v=1.0.0"></script>
   <script src="/static/js/site.js?v=2.0.0"></script>
-  <script src="/static/landing/landing.js?v=2.0.0"></script>
+  <script src="/static/landing/landing.js?v=au1"></script>
 </body>
 </html>
